@@ -1,5 +1,5 @@
 /* ============================================================
-   CourtVision — charts.js
+   TactIQ Studio (formerly CourtVision) — charts.js
    Visual charts drawn from live match data (SVG strings).
    Requires match-logic.js loaded first.
    Exposes window.CourtVisionCharts:
@@ -11,8 +11,8 @@
   const M = g.CourtVisionMatch;
   if (!M) { console.error('charts.js: load match-logic.js first'); return; }
 
-  const LIME = '#d9f64b', ORANGE = '#e8975a', GRID = '#2c5638',
-    COURT = '#265232', LINE_C = '#e8f2e6', TXT = '#cfe6d4', DARK = '#12291a';
+  const LIME = '#d9f64b', ORANGE = '#e8975a', GRID = '#2a4a6b',
+    COURT = '#1d3a57', LINE_C = '#e8f2e6', TXT = '#cfdbe8', DARK = '#12293f';
 
   const clamp = (v) => Math.max(0, Math.min(100, Math.round(v)));
 

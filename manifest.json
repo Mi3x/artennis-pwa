@@ -1,13 +1,13 @@
 {
-  "name": "CourtVision — AI Tennis Tracking",
-  "short_name": "CourtVision",
-  "description": "AI-powered tennis ball tracking, trajectory analysis and broadcast-style match data. courtvision.app",
+  "name": "TactIQ Studio — by TactIQ Tennis",
+  "short_name": "TactIQ Studio",
+  "description": "Tennis match tagging and analytics, with AI point finding from TactIQ Tennis.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#0E2415",
-  "theme_color": "#1B5424",
+  "background_color": "#0B1E33",
+  "theme_color": "#12293F",
   "icons": [
     {
       "src": "icons/icon-192.png",
@@ -25,9 +25,9 @@
   "categories": ["sports", "productivity"],
   "shortcuts": [
     {
-      "name": "Analyze a rally",
-      "url": "./index.html#analyze",
-      "description": "Upload footage for AI tracking"
+      "name": "Video review & tagging",
+      "url": "./index.html#review",
+      "description": "Tag a match from video"
     },
     {
       "name": "Live court",

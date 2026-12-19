@@ -1,0 +1,56 @@
+{
+ "format": "tactiq-points-v1",
+ "video_name": "clip.mp4",
+ "fps": 30,
+ "players": {
+  "near": "P1 (near camera)",
+  "far": "P2 (far side)"
+ },
+ "points": [
+  {
+   "n": 1,
+   "start_s": 3.87,
+   "end_s": 13.37,
+   "server": "far",
+   "serve_no": 1,
+   "first_serve_fault": false,
+   "shots": 5,
+   "ai_text": "P1 error (net or out)",
+   "ai_end": {
+    "who": "near",
+    "how": "unforced"
+   },
+   "ai_zone": "behind_baseline"
+  },
+  {
+   "n": 2,
+   "start_s": 25.77,
+   "end_s": 55.5,
+   "server": "far",
+   "serve_no": 2,
+   "first_serve_fault": true,
+   "shots": 13,
+   "ai_text": "P1 error (net or out)",
+   "ai_end": {
+    "who": "near",
+    "how": "unforced"
+   },
+   "ai_zone": "behind_baseline"
+  },
+  {
+   "n": 3,
+   "start_s": 81.67,
+   "end_s": 85.17,
+   "server": "far",
+   "serve_no": 1,
+   "first_serve_fault": false,
+   "shots": 1,
+   "ai_text": "P2 ace / service winner",
+   "ai_end": {
+    "who": "far",
+    "how": "ace"
+   },
+   "ai_zone": null
+  }
+ ]
+}

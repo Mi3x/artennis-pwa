@@ -1,5 +1,5 @@
 /* ============================================================
-   CourtVision — match-logic.js  (v4)
+   TactIQ Studio (formerly CourtVision) — match-logic.js  (v4)
    New in v4:
    - endPoint(match, who, how): one-tap point ending.
      who: 'A'|'B' (whose racquet ended the rally)
@@ -163,6 +163,7 @@ function getScore(match) {
   const other = s => (s === 'A' ? 'B' : 'A');
 
   const endGame = (winner) => {
+    const wasTB = tiebreak;
     games[winner] += 1;
     gp = { A: 0, B: 0 };
     const w = games[winner], l = games[other(winner)];
@@ -172,9 +173,11 @@ function getScore(match) {
       games = { A: 0, B: 0 };
       if (sets[winner] === 2) { finished = true; matchWinner = winner; }
     }
+    // next server: after a tiebreak, the player who RECEIVED first in the
+    // TB serves the next set; otherwise serve simply alternates.
+    server = wasTB ? other(tbFirstServer) : other(server);
     tiebreak = (games.A === 6 && games.B === 6);
-    if (tiebreak) { tbFirstServer = other(server); server = tbFirstServer; }
-    else server = other(server);
+    if (tiebreak) tbFirstServer = server;
   };
 
   for (const p of match.points) {

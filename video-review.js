@@ -1,5 +1,5 @@
 /* ============================================================
-   CourtVision — video-review.js
+   TactIQ Studio (formerly CourtVision) — video-review.js
    Freeze-frame annotator: load a clip, step frame by frame,
    draw on the paused frame (angle / line / circle / freehand /
    point), add a caption, then share the annotated image
@@ -7,6 +7,10 @@
    fallback on desktop).
    Self-injecting: fills <div id="cv-review"></div>.
    No server, no dependencies.
+   v2 (TactIQ): "🤖 TactIQ points" loads the AI point list
+   (…_for_TactIQ_Studio.json). Then ◀ ▶ jump the video to each point,
+   the tagger shows the AI's suggestion, and after you save a point
+   the video jumps to the next one by itself.
    ============================================================ */
 (function () {
   const MOUNT_ID = 'cv-review';
@@ -20,21 +24,21 @@
     const css = `
     .cvr-wrap{max-width:720px;margin:0 auto;font-family:inherit;color:#f0f7ec}
     .cvr-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
-    .cvr-label{font-size:11px;letter-spacing:1.5px;color:#8fbf9a;text-transform:uppercase}
-    .cvr-btn{background:#1d4028;border:1px solid #2c5638;color:#f0f7ec;border-radius:10px;
+    .cvr-label{font-size:11px;letter-spacing:1.5px;color:#8fa9c4;text-transform:uppercase}
+    .cvr-btn{background:#1a3550;border:1px solid #2a4a6b;color:#f0f7ec;border-radius:10px;
       padding:9px 12px;font-size:13px;cursor:pointer;font-family:inherit}
-    .cvr-btn:hover{background:#265232}
-    .cvr-btn.lime{background:#d9f64b;color:#1c330f;border-color:#d9f64b;font-weight:600}
-    .cvr-btn.sel{background:#d9f64b;color:#1c330f;border-color:#f0f7ec;border-width:2px}
+    .cvr-btn:hover{background:#1d3a57}
+    .cvr-btn.lime{background:#d9f64b;color:#0b1e33;border-color:#d9f64b;font-weight:600}
+    .cvr-btn.sel{background:#d9f64b;color:#0b1e33;border-color:#f0f7ec;border-width:2px}
     .cvr-pill{border-radius:999px;padding:7px 12px;font-size:12px}
     .cvr-main{display:flex;gap:10px;align-items:flex-start}
     .cvr-rail{display:flex;flex-direction:column;gap:6px;flex:none}
     .cvr-tool{width:44px;height:44px;display:flex;align-items:center;justify-content:center;
-      background:#1d4028;border:1px solid #2c5638;border-radius:10px;cursor:pointer;font-size:17px;color:#f0f7ec}
-    .cvr-tool.sel{background:#d9f64b;color:#1c330f;border-color:#f0f7ec;border-width:2px}
-    .cvr-sw{width:44px;height:26px;border-radius:8px;border:1px solid #2c5638;cursor:pointer}
+      background:#1a3550;border:1px solid #2a4a6b;border-radius:10px;cursor:pointer;font-size:17px;color:#f0f7ec}
+    .cvr-tool.sel{background:#d9f64b;color:#0b1e33;border-color:#f0f7ec;border-width:2px}
+    .cvr-sw{width:44px;height:26px;border-radius:8px;border:1px solid #2a4a6b;cursor:pointer}
     .cvr-sw.sel{border:2px solid #f0f7ec}
-    .cvr-stage{position:relative;background:#0f2415;border-radius:12px;overflow:hidden;
+    .cvr-stage{position:relative;background:#0b1e33;border-radius:12px;overflow:hidden;
       flex:1;min-width:0;display:flex;align-items:center;justify-content:center;min-height:220px}
     .cvr-stage video,.cvr-stage canvas{display:block;max-width:100%}
     .cvr-stage canvas{position:absolute;inset:0;margin:auto;touch-action:none;cursor:crosshair}
@@ -42,18 +46,24 @@
       padding:2px 8px;font-size:11px;color:#d9f64b;pointer-events:none}
     .cvr-row{display:flex;align-items:center;gap:6px;margin-top:10px;flex-wrap:wrap}
     .cvr-scrub{flex:1;min-width:120px;accent-color:#d9f64b}
-    .cvr-cap{width:100%;box-sizing:border-box;background:#1d4028;border:1px solid #2c5638;color:#f0f7ec;
+    .cvr-cap{width:100%;box-sizing:border-box;background:#1a3550;border:1px solid #2a4a6b;color:#f0f7ec;
       border-radius:10px;padding:10px 12px;font-size:14px;font-family:inherit;margin-top:10px;resize:vertical}
     .cvr-actions{display:flex;gap:8px;margin-top:12px}
     .cvr-actions .cvr-btn{flex:1;text-align:center}
-    .cvr-drop{border:2px dashed #7fb88a;border-radius:14px;padding:44px 20px;text-align:center;background:#1d4a2a}
-    .cvr-hint{font-size:12px;color:#8fbf9a;margin-top:8px;text-align:center}
-    .cvr-modes{display:inline-flex;background:#0f2415;border:1px solid #2c5638;border-radius:999px;padding:3px}
-    .cvr-mode{border:none;background:transparent;color:#cfe6d4;border-radius:999px;padding:6px 14px;
+    .cvr-drop{border:2px dashed #6f93b8;border-radius:14px;padding:44px 20px;text-align:center;background:#163a5c}
+    .cvr-hint{font-size:12px;color:#8fa9c4;margin-top:8px;text-align:center}
+    .cvr-modes{display:inline-flex;background:#0b1e33;border:1px solid #2a4a6b;border-radius:999px;padding:3px}
+    .cvr-mode{border:none;background:transparent;color:#cfdbe8;border-radius:999px;padding:6px 14px;
       font-size:12px;cursor:pointer;font-family:inherit}
-    .cvr-mode.sel{background:#d9f64b;color:#1c330f;font-weight:600}
-    .cvr-tagpane{display:none;border-top:1px solid #2c5638;padding-top:12px;margin-top:12px}
+    .cvr-mode.sel{background:#d9f64b;color:#0b1e33;font-weight:600}
+    .cvr-tagpane{display:none;border-top:1px solid #2a4a6b;padding-top:12px;margin-top:12px}
     .cvr-tagpane.show{display:block}
+    .cvr-aibar{display:none;align-items:center;gap:6px;flex-wrap:wrap;margin-top:10px;background:#12293f;
+      border:1px solid #2a4a6b;border-radius:12px;padding:8px 10px}
+    .cvr-aibar.show{display:flex}
+    .cvr-aiinfo{flex:1;min-width:150px;font-size:12px;color:#cfdbe8;line-height:1.35}
+    .cvr-aiinfo b{color:#d9f64b}
+    .cvr-sel{background:#1a3550;border:1px solid #2a4a6b;color:#f0f7ec;border-radius:8px;padding:5px 6px;font-size:12px;font-family:inherit}
     `;
     const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 
@@ -66,6 +76,8 @@
               <button class="cvr-mode sel" data-mode="annotate">✏️ Annotate</button>
               <button class="cvr-mode" data-mode="tag">🎯 Tag</button>
             </span>
+            <button class="cvr-btn cvr-pill" id="cvr-ai" title="Load the point list from TactIQ">🤖 TactIQ points</button>
+            <input type="file" id="cvr-aifile" accept=".json,application/json" hidden>
             <button class="cvr-btn cvr-pill" id="cvr-undo">↩ undo</button>
             <button class="cvr-btn cvr-pill" id="cvr-clear">✕ clear</button>
           </span>
@@ -74,7 +86,7 @@
         <div id="cvr-empty" class="cvr-drop">
           <p style="font-size:28px;margin:0 0 8px">🎾</p>
           <p style="font-size:16px;font-weight:600;margin:0 0 6px">Drop a video here</p>
-          <p style="font-size:13px;color:#b8d4bf;margin:0 0 14px">MP4 · MOV · any phone clip</p>
+          <p style="font-size:13px;color:#b8c8d8;margin:0 0 14px">MP4 · MOV · any phone clip</p>
           <button class="cvr-btn lime" id="cvr-choose">Choose video</button>
           <input type="file" id="cvr-file" accept="video/*" hidden>
         </div>
@@ -94,6 +106,14 @@
                 <button class="cvr-btn cvr-pill" id="cvr-next" title="next frame">▶</button>
                 <button class="cvr-btn cvr-pill" id="cvr-speed">1×</button>
                 <input type="range" class="cvr-scrub" id="cvr-scrub" min="0" max="1000" value="0">
+              </div>
+              <div class="cvr-aibar" id="cvr-aibar">
+                <button class="cvr-btn cvr-pill" id="cvr-aiprev" title="previous point">◀</button>
+                <span class="cvr-aiinfo" id="cvr-aiinfo">—</span>
+                <button class="cvr-btn cvr-pill lime" id="cvr-ainext" title="next point">▶</button>
+                <label style="font-size:11px;color:#8fa9c4">Your player (A) is
+                  <select class="cvr-sel" id="cvr-aiside"><option value="near">near camera</option><option value="far">far side</option></select>
+                </label>
               </div>
             </div>
           </div>
@@ -141,7 +161,7 @@
       rail.appendChild(b);
     });
     const sep = document.createElement('div');
-    sep.style.cssText = 'border-top:1px solid #2c5638;margin:2px 0';
+    sep.style.cssText = 'border-top:1px solid #2a4a6b;margin:2px 0';
     rail.appendChild(sep);
     [LIME, WHITE, ORANGE].forEach(c => {
       const s = document.createElement('button');
@@ -162,10 +182,10 @@
 
     const drop = $('cvr-empty');
     ['dragover', 'dragenter'].forEach(ev => drop.addEventListener(ev, e => {
-      e.preventDefault(); drop.style.background = '#265232';
+      e.preventDefault(); drop.style.background = '#1d3a57';
     }));
     ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => {
-      e.preventDefault(); drop.style.background = '#1d4a2a';
+      e.preventDefault(); drop.style.background = '#163a5c';
     }));
     drop.addEventListener('drop', e => {
       if (e.dataTransfer.files.length) loadVideo(e.dataTransfer.files[0]);
@@ -181,6 +201,7 @@
         $('cvr-editor').style.display = 'block';
         sizeCanvas();
         video.currentTime = 0;
+        if (ai) gotoPoint(aiIdx);          // TactIQ points already loaded → go to the point
       };
     }
 
@@ -313,11 +334,11 @@
       const out = document.createElement('canvas');
       out.width = w; out.height = h + capH;
       const c = out.getContext('2d');
-      c.fillStyle = '#12291a'; c.fillRect(0, 0, out.width, out.height);
+      c.fillStyle = '#12293f'; c.fillRect(0, 0, out.width, out.height);
       c.drawImage(video, 0, 0, w, h);
       c.drawImage(canvas, 0, 0);
       if (cap) {
-        c.fillStyle = '#12291a'; c.fillRect(0, h, w, capH);
+        c.fillStyle = '#12293f'; c.fillRect(0, h, w, capH);
         c.fillStyle = '#f0f7ec'; c.font = '15px sans-serif';
         const words = cap.split(' '); let line = '', y = h + 22;
         words.forEach(word => {
@@ -327,7 +348,7 @@
         c.fillText(line, 12, y);
       }
       c.fillStyle = '#d9f64b'; c.font = '600 12px sans-serif';
-      c.fillText('COURTVISION', w - 108, h + (cap ? 42 : -12));
+      c.fillText('TACTIQ STUDIO', w - 118, h + (cap ? 42 : -12));
       return out;
     }
 
@@ -337,7 +358,7 @@
       const blob = await toBlob(buildImage());
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = 'courtvision-' + Date.now() + '.png';
+      a.download = 'tactiq-studio-' + Date.now() + '.png';
       a.click();
     };
 
@@ -358,19 +379,78 @@
           compact: true,
           getVideoTime: () => (video.src ? video.currentTime : null),
           videoName: () => $('cvr-name').textContent,
+          onPointSaved: () => { if (ai && aiIdx < ai.points.length - 1) gotoPoint(aiIdx + 1); },
         });
+        if (ai) sendHint();
       } else if (tagging && tagger) {
         tagger.refresh();
       }
     }
     document.querySelectorAll('.cvr-mode').forEach(b => b.onclick = () => setMode(b.dataset.mode));
 
+    // ---- TactIQ AI point list -------------------------------------------
+    let ai = null, aiIdx = 0;
+    const HOW = { winner: 'Winner', forced: 'Forced error', unforced: 'Error (net or out)',
+                  ace: 'Ace / service winner', double_fault: 'Double fault' };
+    const sideToAB = side => side ? (side === $('cvr-aiside').value ? 'A' : 'B') : null;
+    const mmss = t => String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(Math.floor(t % 60)).padStart(2, '0');
+
+    function hintFor(p) {
+      const e = p.ai_end;
+      return {
+        who: e ? sideToAB(e.who) : null,
+        how: e ? e.how : null,
+        text: e ? HOW[e.how] || e.how : (p.ai_text || 'not sure'),
+        serveNo: p.serve_no,
+        zone: p.ai_zone || null,
+      };
+    }
+    function sendHint() {
+      if (tagger && tagger.setHint) tagger.setHint(ai ? hintFor(ai.points[aiIdx]) : null);
+    }
+    function gotoPoint(i) {
+      if (!ai || !ai.points.length) return;
+      aiIdx = Math.max(0, Math.min(ai.points.length - 1, i));
+      const p = ai.points[aiIdx];
+      video.pause();
+      video.currentTime = p.start_s;
+      const srv = p.server ? (sideToAB(p.server) === 'A' ? 'A serves' : 'B serves') : 'server not seen';
+      $('cvr-aiinfo').innerHTML = `Point <b>${aiIdx + 1}/${ai.points.length}</b> · ${mmss(p.start_s)}–${mmss(p.end_s)} · ` +
+        `${srv}${p.serve_no === 2 ? ' (2nd serve)' : ''} · ${p.shots} shot${p.shots === 1 ? '' : 's'}<br>` +
+        `🤖 AI: <b>${p.ai_end ? HOW[p.ai_end.how] : (p.ai_text || 'not sure')}</b>` +
+        (p.ai_end && p.ai_end.who ? ` by ${sideToAB(p.ai_end.who)}` : '') + ' — you decide';
+      sendHint();
+    }
+    $('cvr-ai').onclick = () => $('cvr-aifile').click();
+    $('cvr-aifile').onchange = e => {
+      if (!e.target.files.length) return;
+      const r = new FileReader();
+      r.onload = () => {
+        try {
+          const d = JSON.parse(r.result);
+          if (d.format !== 'tactiq-points-v1' || !Array.isArray(d.points)) throw new Error('not a TactIQ point file');
+          if (!d.points.length) throw new Error('the file has no points');
+          ai = d;
+          $('cvr-aibar').classList.add('show');
+          if (!video.src) alert('Points loaded (' + d.points.length + '). Now choose the same video' +
+            (d.video_name ? ' (' + d.video_name + ')' : '') + '.');
+          setMode('tag');
+          gotoPoint(0);
+        } catch (err) { alert('Could not load TactIQ points: ' + err.message); }
+      };
+      r.readAsText(e.target.files[0]);
+      e.target.value = '';
+    };
+    $('cvr-aiprev').onclick = () => gotoPoint(aiIdx - 1);
+    $('cvr-ainext').onclick = () => gotoPoint(aiIdx + 1);
+    $('cvr-aiside').onchange = () => gotoPoint(aiIdx);
+
     $('cvr-share').onclick = async () => {
       const blob = await toBlob(buildImage());
-      const file = new File([blob], 'courtvision.png', { type: 'image/png' });
+      const file = new File([blob], 'tactiq-studio.png', { type: 'image/png' });
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
         try {
-          await navigator.share({ files: [file], text: $('cvr-caption').value.trim() || 'CourtVision analysis' });
+          await navigator.share({ files: [file], text: $('cvr-caption').value.trim() || 'TactIQ Studio analysis' });
         } catch (e) { /* user cancelled */ }
       } else {
         $('cvr-save').click();

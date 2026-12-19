@@ -1,5 +1,8 @@
 /* ============================================================
-   CourtVision — tagging-ui.js  (v4.3)
+   TactIQ Studio (formerly CourtVision) — tagging-ui.js  (v4.4)
+   v4.4: AI hints from TactIQ. tagger.setHint({who:'A'|'B', how, text, serveNo})
+         outlines the suggested button (end card, Ace or Fault) — the tagger
+         still decides. opts.onPointSaved(match) fires after each saved point.
    The tagger is now a FACTORY, so it can live in two places:
      • floating panel  → courtside live tagging (source: 'live')
      • inline in REVIEW → studio tagging from video (source: 'video')
@@ -20,93 +23,98 @@
 
   // ---- one stylesheet for every instance -------------------------------
   const css = `
-  .cvt-fab{position:fixed;bottom:84px;right:16px;z-index:9998;background:#d9f64b;color:#1c330f;
+  .cvt-fab{position:fixed;bottom:84px;right:16px;z-index:9998;background:#d9f64b;color:#0b1e33;
     border:none;border-radius:999px;padding:12px 18px;font-weight:600;font-size:14px;
     box-shadow:0 4px 14px rgba(0,0,0,.4);cursor:pointer;font-family:inherit}
   .cvt-panel{font-family:inherit;color:#f0f7ec}
   .cvt-panel.float{position:fixed;inset:auto 0 0 0;max-height:86vh;overflow-y:auto;z-index:9999;
-    background:#12291a;border-radius:20px 20px 0 0;padding:18px 16px 28px;
+    background:#12293f;border-radius:20px 20px 0 0;padding:18px 16px 28px;
     box-shadow:0 -6px 30px rgba(0,0,0,.5);display:none}
   .cvt-panel.float.open{display:block}
   .cvt-panel.inline{display:block;background:transparent;padding:0}
   .cvt-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}
   .cvt-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:8px;flex-wrap:wrap}
-  .cvt-label{font-size:11px;letter-spacing:1.5px;color:#8fbf9a;text-transform:uppercase}
+  .cvt-label{font-size:11px;letter-spacing:1.5px;color:#8fa9c4;text-transform:uppercase}
   .cvt-q{font-size:15px;font-weight:600;margin:6px 0 8px}
-  .cvt-btn{background:#1d4028;border:1px solid #2c5638;color:#f0f7ec;border-radius:10px;
+  .cvt-btn{background:#1a3550;border:1px solid #2a4a6b;color:#f0f7ec;border-radius:10px;
     padding:10px 12px;font-size:13px;cursor:pointer;font-family:inherit}
-  .cvt-btn.sel{background:#d9f64b;color:#1c330f;border-color:#d9f64b;font-weight:600}
+  .cvt-btn.sel{background:#d9f64b;color:#0b1e33;border-color:#d9f64b;font-weight:600}
   .cvt-grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
-  .cvt-auto{display:flex;align-items:center;gap:8px;background:#2e4a1f;border:1.5px solid #d9f64b;
+  .cvt-auto{display:flex;align-items:center;gap:8px;background:#1e3a52;border:1.5px solid #d9f64b;
     border-radius:10px;padding:8px 12px;font-size:12px;color:#d9f64b;margin-bottom:12px}
   .cvt-pill{border-radius:999px}
-  .cvt-save{display:block;margin:8px auto 0;background:#d9f64b;color:#1c330f;border:none;
+  .cvt-save{display:block;margin:8px auto 0;background:#d9f64b;color:#0b1e33;border:none;
     border-radius:10px;padding:11px 30px;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit}
-  .cvt-x{background:none;border:none;color:#8fbf9a;font-size:13px;cursor:pointer;font-family:inherit}
-  .cvt-sec{display:none;border-top:1px solid #2c5638;padding-top:12px;margin-top:4px}
+  .cvt-x{background:none;border:none;color:#8fa9c4;font-size:13px;cursor:pointer;font-family:inherit}
+  .cvt-sec{display:none;border-top:1px solid #2a4a6b;padding-top:12px;margin-top:4px}
   .cvt-sec.show{display:block}
-  .cvt-zone{border:1.5px solid #4a7a56;border-radius:12px;overflow:hidden;width:100%;max-width:280px;margin:0 auto}
-  .cvt-zone button{display:block;width:100%;background:#1d4028;border:none;border-bottom:1px dashed #4a7a56;
+  .cvt-zone{border:1.5px solid #3d5f80;border-radius:12px;overflow:hidden;width:100%;max-width:280px;margin:0 auto}
+  .cvt-zone button{display:block;width:100%;background:#1a3550;border:none;border-bottom:1px dashed #3d5f80;
     color:#f0f7ec;font-size:12px;padding:13px 4px;cursor:pointer;font-family:inherit}
   .cvt-zone button:last-child{border-bottom:none}
-  .cvt-zone button.sel{background:#d9f64b;color:#1c330f;font-weight:600}
-  .cvt-stat{display:flex;justify-content:space-between;font-size:12px;color:#cfe6d4;margin:8px 0 3px}
-  .cvt-bar{background:#1d4028;border-radius:4px;height:10px}
+  .cvt-zone button.sel{background:#d9f64b;color:#0b1e33;font-weight:600}
+  .cvt-stat{display:flex;justify-content:space-between;font-size:12px;color:#cfdbe8;margin:8px 0 3px}
+  .cvt-bar{background:#1a3550;border-radius:4px;height:10px}
   .cvt-fill{border-radius:4px;height:10px;background:#d9f64b;width:0%}
   .cvt-fill.loss{background:#e8975a}
   .cvt-cards{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:10px}
-  .cvt-card{background:#1d4028;border-radius:10px;padding:10px}
+  .cvt-card{background:#1a3550;border-radius:10px;padding:10px}
   .cvt-card b{font-size:20px;color:#d9f64b;display:block}
-  .cvt-card span{font-size:11px;color:#9fc9aa}
-  .cvt-card.hl{background:#d9f64b}.cvt-card.hl b{color:#1c330f}.cvt-card.hl span{color:#3d5a1e}
-  .cvt-score{background:#1d4028;border-radius:12px;padding:10px 14px;margin-bottom:12px}
-  .cvt-ends{display:none;background:#e8975a;color:#1c330f;border-radius:10px;padding:8px 12px;
+  .cvt-card span{font-size:11px;color:#9fb3c8}
+  .cvt-card.hl{background:#d9f64b}.cvt-card.hl b{color:#0b1e33}.cvt-card.hl span{color:#1e3a52}
+  .cvt-score{background:#1a3550;border-radius:12px;padding:10px 14px;margin-bottom:12px}
+  .cvt-ends{display:none;background:#e8975a;color:#0b1e33;border-radius:10px;padding:8px 12px;
     font-size:13px;font-weight:600;margin-bottom:12px;text-align:center}
   .cvt-ends.show{display:block}
-  .cvt-input{width:100%;box-sizing:border-box;background:#1d4028;border:1px solid #2c5638;color:#f0f7ec;
+  .cvt-input{width:100%;box-sizing:border-box;background:#1a3550;border:1px solid #2a4a6b;color:#f0f7ec;
     border-radius:10px;padding:11px 12px;font-size:14px;font-family:inherit;margin-bottom:10px}
   .cvt-wings{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   .cvt-wingtitle{font-size:12px;font-weight:700;text-align:center;margin:0 0 6px}
   .cvt-shotgrid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px}
-  .cvt-cell{position:relative;background:#1d4028;border:1px solid #2c5638;color:#f0f7ec;
+  .cvt-cell{position:relative;background:#1a3550;border:1px solid #2a4a6b;color:#f0f7ec;
     border-radius:10px;padding:12px 2px;font-size:12px;text-align:center;cursor:pointer;font-family:inherit}
   .cvt-cell[data-wing="fh"]{color:#d9f64b}
-  .cvt-cell.sel{background:#d9f64b;color:#1c330f;border-width:2px;border-color:#f0f7ec;padding:11px 1px;font-weight:600}
-  .cvt-cell .n{position:absolute;top:2px;right:5px;font-size:9px;color:#8fbf9a}
-  .cvt-cell.sel .n{color:#1c330f;font-weight:700}
+  .cvt-cell.sel{background:#d9f64b;color:#0b1e33;border-width:2px;border-color:#f0f7ec;padding:11px 1px;font-weight:600}
+  .cvt-cell .n{position:absolute;top:2px;right:5px;font-size:9px;color:#8fa9c4}
+  .cvt-cell.sel .n{color:#0b1e33;font-weight:700}
   .cvt-panel.compact .cvt-cell{padding:9px 2px;font-size:11px}
   .cvt-panel.compact .cvt-cell.sel{padding:8px 1px}
   .cvt-endgrid{display:grid;grid-template-columns:76px 1fr 1fr 1fr;gap:6px;align-items:stretch}
   .cvt-endname{display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600}
-  .cvt-endbtn{background:#1d4028;border:1px solid #2c5638;border-radius:12px;padding:14px 4px;
+  .cvt-endbtn{background:#1a3550;border:1px solid #2a4a6b;border-radius:12px;padding:14px 4px;
     text-align:center;cursor:pointer;font-family:inherit;color:#f0f7ec}
   .cvt-endbtn p{margin:0;font-size:18px}
   .cvt-endbtn span{display:block;font-size:11px;margin-top:3px}
-  .cvt-chipauto{display:flex;align-items:center;gap:8px;background:#2e4a1f;border:1.5px solid #d9f64b;
+  .cvt-chipauto{display:flex;align-items:center;gap:8px;background:#1e3a52;border:1.5px solid #d9f64b;
     border-radius:12px;padding:12px 14px;margin-bottom:14px}
   .cvt-chipauto b{font-size:15px;color:#d9f64b}
   .cvt-changegrids{display:none;margin-bottom:12px}
   .cvt-changegrids.show{display:block}
-  .cvt-acebtn{background:#d9f64b;color:#1c330f;font-weight:600;border-color:#d9f64b}
+  .cvt-acebtn{background:#d9f64b;color:#0b1e33;font-weight:600;border-color:#d9f64b}
   .cvt-sb{display:flex;align-items:center;gap:16px;flex-wrap:wrap;width:100%}
-  .cvt-sbnames{font-size:12px;color:#cfe6d4}
-  .cvt-sbsmall{font-size:11px;color:#8fbf9a;letter-spacing:.5px}
+  .cvt-sbnames{font-size:12px;color:#cfdbe8}
+  .cvt-sbsmall{font-size:11px;color:#8fa9c4;letter-spacing:.5px}
   .cvt-sbsmall b{color:#f0f7ec;font-size:13px;font-weight:600}
-  .cvt-sbsmall i{color:#8fbf9a;font-size:13px;font-style:normal}
-  .cvt-sbmain{margin-left:auto;background:#0f2415;border:1.5px solid #d9f64b;border-radius:10px;
+  .cvt-sbsmall i{color:#8fa9c4;font-size:13px;font-style:normal}
+  .cvt-sbmain{margin-left:auto;background:#0b1e33;border:1.5px solid #d9f64b;border-radius:10px;
     padding:6px 16px;font-size:22px;font-weight:700;color:#d9f64b;letter-spacing:1px}
   .cvt-sbmain.hot{animation:cvtpulse 1.4s ease-in-out infinite}
   .cvt-sbmain.tb{border-color:#e8975a;color:#e8975a}
   @keyframes cvtpulse{0%,100%{box-shadow:0 0 0 0 rgba(217,246,75,.5)}50%{box-shadow:0 0 0 7px rgba(217,246,75,0)}}
   .cvt-mlist{display:grid;gap:8px;margin-bottom:16px}
-  .cvt-mitem{display:flex;align-items:center;gap:10px;background:#1d4028;border:1px solid #2c5638;
+  .cvt-mitem{display:flex;align-items:center;gap:10px;background:#1a3550;border:1px solid #2a4a6b;
     border-radius:12px;padding:10px 12px;cursor:pointer;font-family:inherit;text-align:left;width:100%;color:#f0f7ec}
   .cvt-mitem.sel{border-color:#d9f64b;border-width:2px;padding:9px 11px}
   .cvt-mtag{font-size:9px;letter-spacing:1px;border-radius:6px;padding:2px 7px;font-weight:700}
-  .cvt-mtag.live{background:#d9f64b;color:#1c330f}
-  .cvt-mtag.video{background:#4a7a56;color:#f0f7ec}
+  .cvt-mtag.live{background:#d9f64b;color:#0b1e33}
+  .cvt-mtag.video{background:#3d5f80;color:#f0f7ec}
   .cvt-exp{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0 4px}
   .cvt-exp .cvt-btn{padding:8px 12px;font-size:12px}
+  .cvt-endbtn.ai,.cvt-btn.ai{outline:2px dashed #d9f64b;outline-offset:2px}
+  .cvt-endbtn .aitag{display:block;font-size:9px;color:#d9f64b;margin-top:2px;font-weight:700}
+  .cvt-aihint{display:none;align-items:center;gap:8px;background:#1a3550;border:1px dashed #d9f64b;
+    border-radius:10px;padding:7px 10px;font-size:12px;color:#d9f64b;margin-bottom:10px}
+  .cvt-aihint.show{display:flex}
   `;
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 
@@ -149,7 +157,7 @@
     // stats summary block on top
     const s2 = M.getStats(match);
     const meta = [
-      ['CourtVision match export'], [P.A + ' vs ' + P.B],
+      ['TactIQ Studio match export'], [P.A + ' vs ' + P.B],
       ['date', new Date(match.createdAt).toLocaleString()],
       ['source', match.source || 'live'], ['clip', match.videoName || ''],
       ['win points', s2.win_points], ['lost points', s2.lost_points], ['balance', s2.balance_point],
@@ -187,7 +195,7 @@
   async function shareCSV(match) {
     const file = new File([matchToCSV(match)], safeName(match) + '.csv', { type: 'text/csv' });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      try { await navigator.share({ files: [file], text: 'CourtVision match data' }); return; } catch (e) { return; }
+      try { await navigator.share({ files: [file], text: 'TactIQ Studio match data' }); return; } catch (e) { return; }
     }
     exportCSV(match);
   }
@@ -197,7 +205,7 @@
     r.onload = () => {
       try {
         const m = JSON.parse(r.result);
-        if (!m || !m.players || !Array.isArray(m.points)) throw new Error('not a CourtVision match file');
+        if (!m || !m.players || !Array.isArray(m.points)) throw new Error('not a TactIQ Studio match file');
         // fresh id if it clashes, so imports never overwrite
         if (M.loadMatch(m.id)) m.id = 'match_' + Date.now();
         m.source = m.source || 'live';
@@ -254,7 +262,7 @@
       });
       if (key === 'how_you_won' && (s.aggressive_split.clean_winners || s.aggressive_split.forced_errors)) {
         container.appendChild(el('div', 'cvt-stat',
-          `<span style="color:#8fbf9a">↳ aggressive split</span><span style="color:#8fbf9a">${s.aggressive_split.clean_winners} winners · ${s.aggressive_split.forced_errors} forced errors</span>`));
+          `<span style="color:#8fa9c4">↳ aggressive split</span><span style="color:#8fa9c4">${s.aggressive_split.clean_winners} winners · ${s.aggressive_split.forced_errors} forced errors</span>`));
       }
     });
 
@@ -293,7 +301,7 @@
         const shot = p.shot_type ? ` · ${(p.wing || '').toUpperCase()} ${(M.SHOT_LABELS[p.shot_type] || p.shot_type)}` : '';
         const srv = p.serve ? ` · ${p.serve.replace(/_/g, ' ')}` : '';
         const vt = (p.video_time != null)
-          ? ` <span style="color:#4a7a56">· ${String(Math.floor(p.video_time / 60)).padStart(2, '0')}:${String(Math.floor(p.video_time % 60)).padStart(2, '0')}</span>` : '';
+          ? ` <span style="color:#3d5f80">· ${String(Math.floor(p.video_time / 60)).padStart(2, '0')}:${String(Math.floor(p.video_time % 60)).padStart(2, '0')}</span>` : '';
         const row = el('div', 'cvt-stat',
           `<span>#${p.n} ${match.players[p.winner]} ${endL[p.end_detail] || ''}</span><span>${causeL[p.win_cause]}${srv}${shot}${vt}</span>`);
         if (opts.onPointClick && p.video_time != null) {
@@ -320,6 +328,8 @@
     let match = null;
     let selZone = null, selWing = null, selShot = null, pending = null;
     let secondServe = false, selFirstServer = 'A';
+    let aiHint = null;                 // v4.4 suggestion from TactIQ (never auto-saved)
+    let savedCount = 0;
 
     const panel = el('div', 'cvt-panel ' + (floating ? 'float' : 'inline') + (opts.compact ? ' compact' : ''));
     panel.innerHTML = `
@@ -345,10 +355,11 @@
       </div>
 
       <div data-s="live" style="display:none">
+        <div class="cvt-aihint" data-r="aihint"></div>
         <div class="cvt-score" data-r="scoreboard"></div>
         <div class="cvt-ends" data-r="ends">🔄 Change ends</div>
         <div class="cvt-row">
-          <span style="font-size:12px;color:#9fc9aa" data-r="server"></span>
+          <span style="font-size:12px;color:#9fb3c8" data-r="server"></span>
           <button class="cvt-btn cvt-pill cvt-serve" data-pl="t">1st in-T</button>
           <button class="cvt-btn cvt-pill cvt-serve" data-pl="body">1st in-B</button>
           <button class="cvt-btn cvt-pill cvt-serve" data-pl="angle">1st in-A</button>
@@ -359,7 +370,7 @@
           <button class="cvt-btn cvt-pill" data-r="undoserve" style="margin-left:auto">↩ undo serve</button>
         </div>
         <div class="cvt-row" style="justify-content:space-between">
-          <span style="font-size:12px;color:#9fc9aa" data-r="tally">Rally: FH 0 · BH 0</span>
+          <span style="font-size:12px;color:#9fb3c8" data-r="tally">Rally: FH 0 · BH 0</span>
           <button class="cvt-btn cvt-pill" data-r="undo">↩ undo</button>
         </div>
         <div class="cvt-wings">
@@ -384,7 +395,7 @@
           <button class="cvt-x" data-r="backpoint">← back</button>
         </div>
         <div class="cvt-chipauto">
-          <span style="background:#d9f64b;border-radius:8px;font-size:10px;color:#1c330f;padding:1px 6px">auto</span>
+          <span style="background:#d9f64b;border-radius:8px;font-size:10px;color:#0b1e33;padding:1px 6px">auto</span>
           <b data-r="shotchip">—</b>
           <button class="cvt-x" data-r="changeshot" style="margin-left:auto;text-decoration:underline">change</button>
         </div>
@@ -444,12 +455,14 @@
       const g = $('endgrid'); g.innerHTML = '';
       [['A', names().A, 'your player'], ['B', names().B, 'opponent']].forEach(([who, name, role]) => {
         g.appendChild(el('div', 'cvt-endname',
-          `<span style="text-align:center;color:#f0f7ec">${name}<br><small style="font-size:9px;color:#8fbf9a;font-weight:400">${role}</small></span>`));
+          `<span style="text-align:center;color:#f0f7ec">${name}<br><small style="font-size:9px;color:#8fa9c4;font-weight:400">${role}</small></span>`));
         END_COLS.forEach(([how, icon, label]) => {
           const pt = (how === 'winner')
             ? '<small style="display:block;font-size:9px;color:#d9f64b;margin-top:2px">get pt</small>'
             : '<small style="display:block;font-size:9px;color:#e8975a;margin-top:2px">lost pt</small>';
-          const b = el('button', 'cvt-endbtn', `<p>${icon}</p><span>${label}</span>${pt}`);
+          const isAi = aiHint && aiHint.who === who && aiHint.how === how;
+          const b = el('button', 'cvt-endbtn' + (isAi ? ' ai' : ''),
+            `<p>${icon}</p><span>${label}</span>${pt}${isAi ? '<span class="aitag">🤖 AI</span>' : ''}`);
           b.onclick = () => onPointEnd(who, how);
           g.appendChild(b);
         });
@@ -485,6 +498,7 @@
       M.ZONES.forEach(k => {
         const b = el('button', '', ZONE_LABELS[k]);
         b.onclick = () => { selZone = k; [...z.children].forEach(x => x.classList.remove('sel')); b.classList.add('sel'); };
+        if (aiHint && aiHint.zone === k && !selZone) { selZone = k; b.classList.add('sel'); }
         z.appendChild(b);
       });
       if (!selWing || !selShot) $('changegrids').classList.add('show');
@@ -522,7 +536,7 @@
 
       const sc = M.getScore(match);
       $('server').innerHTML = names()[sc.server] + ' serving:' +
-        (secondServe ? ' <span style="background:#e8975a;color:#1c330f;border-radius:8px;padding:1px 8px;font-size:10px;font-weight:700">2nd SERVE</span>' : '');
+        (secondServe ? ' <span style="background:#e8975a;color:#0b1e33;border-radius:8px;padding:1px 8px;font-size:10px;font-weight:700">2nd SERVE</span>' : '');
       panel.querySelectorAll('.cvt-serve').forEach(b =>
         b.textContent = (secondServe ? '2nd in-' : '1st in-') + b.dataset.pl.charAt(0).toUpperCase());
       $('title').textContent = (source === 'video' ? 'Studio tagging · Point ' : 'Live tagging · Point ') + (match.points.length + 1);
@@ -532,13 +546,23 @@
       const setsStr = sc.setHistory.map(x => x.A + '-' + x.B).join(' ');
       const hot = /Ad|Deuce/.test(sc.gameScore) || sc.tiebreak;
       $('scoreboard').innerHTML = `<div class="cvt-sb">
-          <span class="cvt-sbnames">${mark('A')}${names().A} <i style="color:#8fbf9a;font-style:normal">vs</i> ${mark('B')}${names().B}</span>
-          <span class="cvt-sbsmall">SETS ${pair(sc.sets.A, sc.sets.B)}${setsStr ? ` <small style="color:#4a7a56">(${setsStr})</small>` : ''}</span>
+          <span class="cvt-sbnames">${mark('A')}${names().A} <i style="color:#8fa9c4;font-style:normal">vs</i> ${mark('B')}${names().B}</span>
+          <span class="cvt-sbsmall">SETS ${pair(sc.sets.A, sc.sets.B)}${setsStr ? ` <small style="color:#3d5f80">(${setsStr})</small>` : ''}</span>
           <span class="cvt-sbsmall">GAMES ${pair(sc.games.A, sc.games.B)}</span>
           ${sc.finished ? `<span class="cvt-sbmain">🏆 ${names()[sc.matchWinner]}</span>`
           : `<span class="cvt-sbmain${hot ? ' hot' : ''}${sc.tiebreak ? ' tb' : ''}">${sc.gameScore}</span>`}
         </div>`;
       $('ends').classList.toggle('show', sc.changeEnds && !sc.finished);
+      const h = $('aihint');
+      h.classList.toggle('show', !!aiHint);
+      if (aiHint) {
+        const who = aiHint.who ? names()[aiHint.who] : '';
+        h.innerHTML = '🤖 <b style="color:#f0f7ec">AI suggests:</b> ' + (aiHint.text || '') +
+          (who ? ' <span style="color:#8fa9c4">(' + who + ')</span>' : '') +
+          (aiHint.serveNo === 2 ? ' · <span style="color:#e8975a">1st serve was a fault</span>' : '');
+      }
+      panel.querySelectorAll('.cvt-acebtn').forEach(b => b.classList.toggle('ai', !!aiHint && aiHint.how === 'ace'));
+      $('sfault').classList.toggle('ai', !!aiHint && (aiHint.how === 'double_fault' || (aiHint.serveNo === 2 && !secondServe)));
     }
     function refreshAll() {
       updateLive();
@@ -552,6 +576,11 @@
       selZone = selWing = selShot = null; pending = null; secondServe = false;
       panel.querySelectorAll('.sel').forEach(x => x.classList.remove('sel'));
       refreshAll(); M.saveMatch(match); show('live');
+      if (match && match.points.length > savedCount && opts.onPointSaved) {
+        savedCount = match.points.length;
+        opts.onPointSaved(match);
+      }
+      if (match) savedCount = match.points.length;
     }
 
     // ---- wiring ----
@@ -623,11 +652,13 @@
     const mine = M.listMatches().filter(m => (m.source || 'live') === source);
     if (mine.length) match = M.loadMatch(mine[0].id);
     if (match && source === 'live') window.cvMatch = match;
+    if (match) savedCount = match.points.length;
     if (match) { refreshAll(); show('live'); } else { buildSetup(); show('setup'); }
 
     return {
       el: panel,
-      setMatch(m) { match = m; refreshAll(); show('live'); },
+      setMatch(m) { match = m; savedCount = m ? m.points.length : 0; refreshAll(); show('live'); },
+      setHint(h) { aiHint = h || null; if (match) { updateLive(); } },
       startSetup() { $('title').textContent = 'Match setup'; buildSetup(); show('setup'); },
       refresh: refreshAll,
       getMatch: () => match,
@@ -688,9 +719,9 @@
         `<span class="cvt-mtag ${m.source}">${m.source === 'video' ? 'VIDEO' : 'LIVE'}</span>
          <span style="flex:1;min-width:0">
            <span style="font-size:13px;font-weight:600">${m.players.A} vs ${m.players.B}</span><br>
-           <small style="font-size:11px;color:#8fbf9a">${new Date(m.createdAt).toLocaleString()} · ${m.points} points${m.videoName ? ' · ' + m.videoName : ''}</small>
+           <small style="font-size:11px;color:#8fa9c4">${new Date(m.createdAt).toLocaleString()} · ${m.points} points${m.videoName ? ' · ' + m.videoName : ''}</small>
          </span>
-         <span style="font-size:11px;color:#8fbf9a">view →</span>`);
+         <span style="font-size:11px;color:#8fa9c4">view →</span>`);
       b.onclick = () => { pickedId = m.id; renderMatchesTab(container); };
       box.appendChild(b);
     });
