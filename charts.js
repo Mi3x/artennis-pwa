@@ -109,30 +109,42 @@
   }
 
   // ---------- serve placement court ------------------------------------
+  // v4.10: receiver's half seen from behind the receiver: AD box left, DEUCE box right, net at the top.
   function serveCourtSVG(match) {
-    const pts = match.points.filter(p =>
-      p.server === 'A' && (p.serve === 'first_in' || p.serve === 'second_in'));
-    const counts = { t: 0, body: 0, angle: 0 };
-    pts.forEach(p => { if (p.serve_placement && counts[p.serve_placement] != null) counts[p.serve_placement]++; });
-    const total = counts.t + counts.body + counts.angle;
-    const pc = k => total ? Math.round((counts[k] / total) * 100) : 0;
-    const op = k => total ? (0.12 + 0.5 * (counts[k] / Math.max(1, Math.max(counts.t, counts.body, counts.angle)))) : 0.12;
-    return `<svg viewBox="0 0 200 170" style="width:100%;display:block" role="img" aria-label="Serve placement">
+    const sides = (window.CourtVisionMatch && CourtVisionMatch.pointSides) ? CourtVisionMatch.pointSides(match) : [];
+    const c = { deuce: { t: 0, body: 0, angle: 0 }, ad: { t: 0, body: 0, angle: 0 } };
+    let total = 0;
+    match.points.forEach((p, i) => {
+      if (p.server !== 'A' || !(p.serve === 'first_in' || p.serve === 'second_in')) return;
+      const side = sides[i] || 'deuce';
+      if (p.serve_placement && c[side][p.serve_placement] != null) { c[side][p.serve_placement]++; total++; }
+    });
+    const sideN = k => c[k].t + c[k].body + c[k].angle;
+    const mx = Math.max(1, ...['deuce', 'ad'].flatMap(k => [c[k].t, c[k].body, c[k].angle]));
+    const op = (k, z) => c[k][z] ? (0.18 + 0.55 * c[k][z] / mx) : 0.06;
+    const pc = (k, z) => sideN(k) ? Math.round(100 * c[k][z] / sideN(k)) + '%' : '–';
+    // cell x-ranges: AD box 35–100 (W, B, T from the left), DEUCE box 100–165 (T, B, W from the left)
+    const cells = [['ad', 'angle', 35], ['ad', 'body', 56.7], ['ad', 't', 78.3],
+                   ['deuce', 't', 100], ['deuce', 'body', 121.7], ['deuce', 'angle', 143.3]];
+    const L = { t: 'T', body: 'B', angle: 'W' };
+    const rects = cells.map(([k, z, x]) =>
+      `<rect x="${x}" y="22" width="21.7" height="66" fill="${LIME}" fill-opacity="${op(k, z)}"/>
+       <text x="${x + 10.85}" y="48" text-anchor="middle" font-size="10" font-weight="600" fill="${LINE_C}">${L[z]}</text>
+       <text x="${x + 10.85}" y="61" text-anchor="middle" font-size="8.5" fill="${TXT}">${pc(k, z)}</text>`).join('');
+    return `<svg viewBox="0 0 200 178" style="width:100%;display:block" role="img" aria-label="Serve placement, deuce and ad side">
       <rect x="20" y="10" width="160" height="150" fill="${COURT}" rx="4"/>
-      <rect x="35" y="18" width="130" height="134" fill="none" stroke="${LINE_C}" stroke-width="1.5"/>
+      <line x1="20" y1="22" x2="180" y2="22" stroke="${LINE_C}" stroke-width="2" stroke-dasharray="3 3"/>
+      <text x="100" y="18" text-anchor="middle" font-size="7" fill="${TXT}">NET</text>
+      ${rects}
+      <rect x="35" y="22" width="130" height="134" fill="none" stroke="${LINE_C}" stroke-width="1.5"/>
       <line x1="35" y1="88" x2="165" y2="88" stroke="${LINE_C}" stroke-width="1"/>
-      <line x1="100" y1="18" x2="100" y2="88" stroke="${LINE_C}" stroke-width="1"/>
-      <rect x="78" y="18" width="22" height="70" fill="${LIME}" fill-opacity="${op('t')}"/>
-      <rect x="57" y="18" width="21" height="70" fill="${LIME}" fill-opacity="${op('body')}"/>
-      <rect x="35" y="18" width="22" height="70" fill="${LIME}" fill-opacity="${op('angle')}"/>
-      <line x1="20" y1="160" x2="180" y2="160" stroke="${LINE_C}" stroke-width="2" stroke-dasharray="3 3"/>
-      <text x="89" y="48" text-anchor="middle" font-size="10" font-weight="600" fill="${LINE_C}">T</text>
-      <text x="89" y="61" text-anchor="middle" font-size="9" fill="${TXT}">${pc('t')}%</text>
-      <text x="67" y="48" text-anchor="middle" font-size="10" fill="${LINE_C}">B</text>
-      <text x="67" y="61" text-anchor="middle" font-size="9" fill="${TXT}">${pc('body')}%</text>
-      <text x="46" y="48" text-anchor="middle" font-size="10" fill="${LINE_C}">W</text>
-      <text x="46" y="61" text-anchor="middle" font-size="9" fill="${TXT}">${pc('angle')}%</text>
-      <text x="100" y="126" text-anchor="middle" font-size="9" fill="${TXT}">${total} serves in · deuce view</text>
+      <line x1="100" y1="22" x2="100" y2="88" stroke="${LINE_C}" stroke-width="1.5"/>
+      <text x="67.5" y="104" text-anchor="middle" font-size="9" font-weight="600" fill="${LINE_C}">AD</text>
+      <text x="67.5" y="116" text-anchor="middle" font-size="8.5" fill="${TXT}">${sideN('ad')} in</text>
+      <text x="132.5" y="104" text-anchor="middle" font-size="9" font-weight="600" fill="${LINE_C}">DEUCE</text>
+      <text x="132.5" y="116" text-anchor="middle" font-size="8.5" fill="${TXT}">${sideN('deuce')} in</text>
+      <text x="100" y="140" text-anchor="middle" font-size="8.5" fill="${TXT}">${total} serves in</text>
+      <text x="100" y="172" text-anchor="middle" font-size="7.5" fill="${TXT}">receiver's view · W wide · B body · T centre</text>
     </svg>`;
   }
 

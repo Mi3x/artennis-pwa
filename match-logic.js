@@ -218,6 +218,28 @@ function getScore(match) {
   return { sets, setHistory, games, gameScore, tiebreak, server, changeEnds, finished, matchWinner };
 }
 
+// v4.10: which side each point was served from ('deuce' | 'ad').
+// An even number of points already played in the game (or tiebreak) = deuce side.
+function pointSides(match) {
+  const out = [];
+  let games = { A: 0, B: 0 }, gp = { A: 0, B: 0 }, tb = false;
+  for (const p of match.points) {
+    out.push((gp.A + gp.B) % 2 === 0 ? 'deuce' : 'ad');
+    gp[p.winner] += 1;
+    const a = gp.A, b = gp.B;
+    const done = tb ? ((a >= 7 || b >= 7) && Math.abs(a - b) >= 2)
+                    : ((a >= 4 || b >= 4) && Math.abs(a - b) >= 2);
+    if (done) {
+      const w = a > b ? 'A' : 'B';
+      games[w] += 1; gp = { A: 0, B: 0 };
+      const gw = games[w], gl = games[w === 'A' ? 'B' : 'A'];
+      if ((gw >= 6 && gw - gl >= 2) || gw === 7) games = { A: 0, B: 0 };
+      tb = (games.A === 6 && games.B === 6);
+    }
+  }
+  return out;
+}
+
 // ---- stats -----------------------------------------------------------
 function getStats(match) {
   const pts = match.points;
@@ -349,7 +371,7 @@ function listMatches() {
 
 const CourtVisionMatch = {
   newMatch, recordServe, recordStroke, undoStroke, suggestWing, lastStroke,
-  derivePointEnd, savePoint, undoLastPoint, toggleServer, getStats, getScore, lastHitter,
+  derivePointEnd, savePoint, undoLastPoint, toggleServer, getStats, getScore, lastHitter, pointSides,
   saveMatch, loadMatch, listMatches, deleteMatch,
   WIN_CAUSES, LOSS_CAUSE_MAP, ZONES, WINGS, SHOT_TYPES, SHOT_LABELS,
 };

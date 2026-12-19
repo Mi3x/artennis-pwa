@@ -1,5 +1,5 @@
 /* TactIQ Studio service worker — app shell precache + cache-first runtime */
-const CACHE = "tactiq-studio-v8";  // v8: last-shot detail belongs to the player who hit it
+const CACHE = "tactiq-studio-v9";  // v9: serve placement split into deuce + ad boxes
 const SHELL = [
   "./",
   "./index.html",
