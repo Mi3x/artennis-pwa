@@ -433,6 +433,10 @@
 </nav>
 
 <div class="toast" id="toast" role="status"></div>
+<style>
+  /* v4.6: on wide screens the courtside tagging panel is a centred sheet, not full width */
+  @media (min-width:720px){ .cvt-panel.float{max-width:680px;margin:0 auto} }
+</style>
 <script src="match-logic.js"></script>
 <script src="charts.js"></script>
 <script src="tagging-ui.js"></script>
@@ -466,6 +470,13 @@
 
 
 <script>
+const M = window.CourtVisionMatch;
+
+let match = M.newMatch({
+  playerA: 'Player A',
+  playerB: 'Player B',
+  server: 'A'
+});
 /* ============ rally data (sample rally — real data comes from TactIQ Tennis) ============ */
 /* Court coords in metres: x 0–10.97 across, y 0–23.77 along (0 = near baseline) */
 const RALLY = {
@@ -674,6 +685,10 @@ function switchTab(name) {
   document.querySelectorAll("nav button").forEach(b =>
     b.classList.toggle("on", b.dataset.tab === name));
   if (name === "stats") renderStats();
+  // v4.6: on REVIEW, tag from the video (Tag button) — hide the courtside 🎾 panel so the two don't overlap
+  const fab = document.querySelector(".cvt-fab"), fp = document.querySelector(".cvt-panel.float");
+  if (fab) fab.style.display = (name === "review") ? "none" : "";
+  if (fp && name === "review") fp.classList.remove("open");
   history.replaceState(null, "", "#" + name);
 }
 document.querySelectorAll("nav button").forEach(b =>

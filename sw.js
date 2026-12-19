@@ -1,13 +1,9 @@
 /* TactIQ Studio service worker — app shell precache + cache-first runtime */
-const CACHE = "tactiq-studio-v5";  // v5: precache app JS, icons restored, scoring fix
+const CACHE = "tactiq-studio-v6";  // v6: clearer serve labels (T / Body / Wide)
 const SHELL = [
   "./",
   "./index.html",
   "./manifest.json",
-  "./match-logic.js",
-  "./charts.js",
-  "./tagging-ui.js",
-  "./video-review.js",
   "./icons/icon-192.png",
   "./icons/icon-512.png"
 ];

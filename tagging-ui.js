@@ -360,13 +360,13 @@
         <div class="cvt-ends" data-r="ends">🔄 Change ends</div>
         <div class="cvt-row">
           <span style="font-size:12px;color:#9fb3c8" data-r="server"></span>
-          <button class="cvt-btn cvt-pill cvt-serve" data-pl="t">1st in-T</button>
-          <button class="cvt-btn cvt-pill cvt-serve" data-pl="body">1st in-B</button>
-          <button class="cvt-btn cvt-pill cvt-serve" data-pl="angle">1st in-A</button>
+          <button class="cvt-btn cvt-pill cvt-serve" data-pl="t">1st in · T</button>
+          <button class="cvt-btn cvt-pill cvt-serve" data-pl="body">1st in · Body</button>
+          <button class="cvt-btn cvt-pill cvt-serve" data-pl="angle">1st in · Wide</button>
           <button class="cvt-btn cvt-pill" data-r="sfault">Fault</button>
-          <button class="cvt-btn cvt-pill cvt-acebtn" data-pl="t">⚡Ace-T</button>
-          <button class="cvt-btn cvt-pill cvt-acebtn" data-pl="body">⚡Ace-B</button>
-          <button class="cvt-btn cvt-pill cvt-acebtn" data-pl="angle">⚡Ace-A</button>
+          <button class="cvt-btn cvt-pill cvt-acebtn" data-pl="t">⚡Ace · T</button>
+          <button class="cvt-btn cvt-pill cvt-acebtn" data-pl="body">⚡Ace · Body</button>
+          <button class="cvt-btn cvt-pill cvt-acebtn" data-pl="angle">⚡Ace · Wide</button>
           <button class="cvt-btn cvt-pill" data-r="undoserve" style="margin-left:auto">↩ undo serve</button>
         </div>
         <div class="cvt-row" style="justify-content:space-between">
@@ -538,7 +538,7 @@
       $('server').innerHTML = names()[sc.server] + ' serving:' +
         (secondServe ? ' <span style="background:#e8975a;color:#0b1e33;border-radius:8px;padding:1px 8px;font-size:10px;font-weight:700">2nd SERVE</span>' : '');
       panel.querySelectorAll('.cvt-serve').forEach(b =>
-        b.textContent = (secondServe ? '2nd in-' : '1st in-') + b.dataset.pl.charAt(0).toUpperCase());
+        b.textContent = (secondServe ? '2nd in · ' : '1st in · ') + ({ t: 'T', body: 'Body', angle: 'Wide' }[b.dataset.pl] || b.dataset.pl));
       $('title').textContent = (source === 'video' ? 'Studio tagging · Point ' : 'Live tagging · Point ') + (match.points.length + 1);
 
       const mark = w => (sc.server === w && !sc.finished) ? '⚡' : '';
@@ -550,7 +550,8 @@
           <span class="cvt-sbsmall">SETS ${pair(sc.sets.A, sc.sets.B)}${setsStr ? ` <small style="color:#3d5f80">(${setsStr})</small>` : ''}</span>
           <span class="cvt-sbsmall">GAMES ${pair(sc.games.A, sc.games.B)}</span>
           ${sc.finished ? `<span class="cvt-sbmain">🏆 ${names()[sc.matchWinner]}</span>`
-          : `<span class="cvt-sbmain${hot ? ' hot' : ''}${sc.tiebreak ? ' tb' : ''}">${sc.gameScore}</span>`}
+          : `<span class="cvt-sbmain${hot ? ' hot' : ''}${sc.tiebreak ? ' tb' : ''}">${sc.gameScore}</span>
+             <span class="cvt-sbsmall" style="width:100%;text-align:right">score shown as ${names().A} – ${names().B} · ⚡ = serving · an ace gives the point to the server</span>`}
         </div>`;
       $('ends').classList.toggle('show', sc.changeEnds && !sc.finished);
       const h = $('aihint');

@@ -130,7 +130,7 @@
       <text x="89" y="61" text-anchor="middle" font-size="9" fill="${TXT}">${pc('t')}%</text>
       <text x="67" y="48" text-anchor="middle" font-size="10" fill="${LINE_C}">B</text>
       <text x="67" y="61" text-anchor="middle" font-size="9" fill="${TXT}">${pc('body')}%</text>
-      <text x="46" y="48" text-anchor="middle" font-size="10" fill="${LINE_C}">A</text>
+      <text x="46" y="48" text-anchor="middle" font-size="10" fill="${LINE_C}">W</text>
       <text x="46" y="61" text-anchor="middle" font-size="9" fill="${TXT}">${pc('angle')}%</text>
       <text x="100" y="126" text-anchor="middle" font-size="9" fill="${TXT}">${total} serves in · deuce view</text>
     </svg>`;
