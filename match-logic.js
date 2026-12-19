@@ -85,6 +85,15 @@ function lastStroke(match) {
 }
 function suggestWing(match) { const l = lastStroke(match); return l ? l.wing : null; }
 
+// v4.9: who hit the last shot of a saved point
+function lastHitter(p) {
+  const other = p.winner === 'A' ? 'B' : 'A';
+  if (p.end_detail === 'winner') return p.winner;
+  if (p.end_detail === 'forced_error' || p.end_detail === 'unforced_error') return other;
+  if (p.win_cause === 'serve' || p.win_cause === 'opp_double_fault' || p.end_detail === 'double_fault') return p.server;
+  return p.win_cause === 'consistency' ? other : p.winner;   // old records without end_detail
+}
+
 // ---- one-tap point ending (the 2x3 card) ---------------------------
 /**
  * who: 'A'|'B' — whose racquet ended the rally
@@ -163,7 +172,6 @@ function getScore(match) {
   const other = s => (s === 'A' ? 'B' : 'A');
 
   const endGame = (winner) => {
-    const wasTB = tiebreak;
     games[winner] += 1;
     gp = { A: 0, B: 0 };
     const w = games[winner], l = games[other(winner)];
@@ -173,11 +181,9 @@ function getScore(match) {
       games = { A: 0, B: 0 };
       if (sets[winner] === 2) { finished = true; matchWinner = winner; }
     }
-    // next server: after a tiebreak, the player who RECEIVED first in the
-    // TB serves the next set; otherwise serve simply alternates.
-    server = wasTB ? other(tbFirstServer) : other(server);
     tiebreak = (games.A === 6 && games.B === 6);
-    if (tiebreak) tbFirstServer = server;
+    if (tiebreak) { tbFirstServer = other(server); server = tbFirstServer; }
+    else server = other(server);
   };
 
   for (const p of match.points) {
@@ -298,8 +304,14 @@ function getStats(match) {
       bh: { strokes: bhTotal, errors: bhErr, pct: pct(bhTotal - bhErr, bhTotal) },
     },
     shot_mix,
-    shot_map: pts.filter(p => p.zone).map(p => ({
+    // v4.9: the shot detail is the LAST SHOT of whoever ended the point (not the point winner).
+    // shot_map = your player's last shots only; opp_shot_map = the opponent's.
+    shot_map: pts.filter(p => (p.zone || p.wing) && lastHitter(p) === 'A').map(p => ({
       outcome: p.winner === 'A' ? 'aggressive_win' : 'unforced_error',
+      zone: p.zone, wing: p.wing, shot_type: p.shot_type,
+    })),
+    opp_shot_map: pts.filter(p => (p.zone || p.wing) && lastHitter(p) === 'B').map(p => ({
+      outcome: p.winner === 'B' ? 'aggressive_win' : 'unforced_error',
       zone: p.zone, wing: p.wing, shot_type: p.shot_type,
     })),
   };
@@ -337,7 +349,7 @@ function listMatches() {
 
 const CourtVisionMatch = {
   newMatch, recordServe, recordStroke, undoStroke, suggestWing, lastStroke,
-  derivePointEnd, savePoint, undoLastPoint, toggleServer, getStats, getScore,
+  derivePointEnd, savePoint, undoLastPoint, toggleServer, getStats, getScore, lastHitter,
   saveMatch, loadMatch, listMatches, deleteMatch,
   WIN_CAUSES, LOSS_CAUSE_MAP, ZONES, WINGS, SHOT_TYPES, SHOT_LABELS,
 };

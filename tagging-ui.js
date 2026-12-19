@@ -273,7 +273,7 @@
     }
 
     if (s.shot_map.length) {
-      container.appendChild(el('p', 'cvt-q', 'Shot selection & court position'));
+      container.appendChild(el('p', 'cvt-q', 'Shot selection & court position · ' + P.A + "'s last shots"));
       M.ZONES.forEach(z => {
         const inZone = s.shot_map.filter(x => x.zone === z);
         if (!inZone.length) return;
@@ -292,13 +292,25 @@
         container.appendChild(el('div', 'cvt-stat',
           `<span>${k}</span><span><span style="color:#d9f64b">${v.w} won</span> · <span style="color:#e8975a">${v.e} errors</span></span>`)));
     }
+    if ((s.opp_shot_map || []).length) {
+      container.appendChild(el('p', 'cvt-q', P.B + "'s last shots (opponent)"));
+      const ob = {};
+      s.opp_shot_map.forEach(x => {
+        const k = (x.wing ? x.wing.toUpperCase() + ' ' + (M.SHOT_LABELS[x.shot_type] || x.shot_type || '') : '') +
+                  (x.zone ? (x.wing ? ' · ' : '') + ZONE_LABELS[x.zone] : '');
+        ob[k] = ob[k] || { w: 0, e: 0 };
+        x.outcome === 'aggressive_win' ? ob[k].w++ : ob[k].e++;
+      });
+      Object.entries(ob).forEach(([k, v]) => container.appendChild(el('div', 'cvt-stat',
+        `<span>${k}</span><span><span style="color:#d9f64b">${v.w} winners</span> · <span style="color:#e8975a">${v.e} errors</span></span>`)));
+    }
 
     if (match.points.length) {
       container.appendChild(el('p', 'cvt-q', 'Point log'));
       const causeL = { consistency: 'consistency', aggressive: 'aggressive', serve: 'serve', opp_double_fault: 'opp. DF' };
       const endL = { winner: '🎯', forced_error: '💪', unforced_error: '❌', double_fault: '🎁' };
       match.points.slice().reverse().forEach(p => {
-        const shot = p.shot_type ? ` · ${(p.wing || '').toUpperCase()} ${(M.SHOT_LABELS[p.shot_type] || p.shot_type)}` : '';
+        const shot = p.shot_type ? ` · ${P[M.lastHitter(p)] || ''} ${(p.wing || '').toUpperCase()} ${(M.SHOT_LABELS[p.shot_type] || p.shot_type)}` : '';
         const srv = p.serve ? ` · ${p.serve.replace(/_/g, ' ')}` : '';
         const vt = (p.video_time != null)
           ? ` <span style="color:#3d5f80">· ${String(Math.floor(p.video_time / 60)).padStart(2, '0')}:${String(Math.floor(p.video_time % 60)).padStart(2, '0')}</span>` : '';
@@ -382,7 +394,7 @@
 
       <div class="cvt-sec" data-s="point">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
-          <p class="cvt-q" style="margin:0">Who ended the point?</p>
+          <p class="cvt-q" style="margin:0">Who hit the last shot?</p>
           <button class="cvt-x" data-r="backlive">← back</button>
         </div>
         <div class="cvt-endgrid" data-r="endgrid"></div>

@@ -1,5 +1,5 @@
 /* TactIQ Studio service worker — app shell precache + cache-first runtime */
-const CACHE = "tactiq-studio-v7";  // v7: tag mode = video left, tools right
+const CACHE = "tactiq-studio-v8";  // v8: last-shot detail belongs to the player who hit it
 const SHELL = [
   "./",
   "./index.html",
