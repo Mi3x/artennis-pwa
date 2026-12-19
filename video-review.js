@@ -58,6 +58,15 @@
     .cvr-mode.sel{background:#d9f64b;color:#0b1e33;font-weight:600}
     .cvr-tagpane{display:none;border-top:1px solid #2a4a6b;padding-top:12px;margin-top:12px}
     .cvr-tagpane.show{display:block}
+    /* v4.8: on a computer screen, Tag mode = video on the left, tagging tools on the right */
+    @media (min-width:980px){
+      body.cvr-wide main:has(#tab-review.active){max-width:1320px}
+      body.cvr-wide .cvr-wrap{max-width:none}
+      .cvr-cols.tag{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(360px,1fr);gap:20px;align-items:start}
+      .cvr-cols.tag .cvr-tagpane{border-top:0;margin-top:0;padding:0 4px 0 0;position:sticky;top:12px;
+        max-height:calc(100vh - 120px);overflow-y:auto}
+      .cvr-cols.tag .cvr-left{position:sticky;top:12px}
+    }
     .cvr-aibar{display:none;align-items:center;gap:6px;flex-wrap:wrap;margin-top:10px;background:#12293f;
       border:1px solid #2a4a6b;border-radius:12px;padding:8px 10px}
     .cvr-aibar.show{display:flex}
@@ -92,6 +101,8 @@
         </div>
 
         <div id="cvr-editor" style="display:none">
+         <div class="cvr-cols" id="cvr-cols">
+          <div class="cvr-left">
           <div class="cvr-main">
             <div class="cvr-rail" id="cvr-rail"></div>
             <div style="flex:1;min-width:0">
@@ -126,7 +137,9 @@
             </div>
             <p class="cvr-hint">Pause on the moment, draw, add a note, then share to LINE or WhatsApp.</p>
           </div>
+          </div>
           <div class="cvr-tagpane" id="cvr-tagpane"></div>
+         </div>
         </div>
       </div>`;
 
@@ -370,6 +383,9 @@
       const tagging = (m === 'tag');
       $('cvr-annotate-only').style.display = tagging ? 'none' : 'block';
       $('cvr-tagpane').classList.toggle('show', tagging);
+      $('cvr-cols').classList.toggle('tag', tagging);
+      document.body.classList.toggle('cvr-wide', tagging);
+      if (video.src) setTimeout(sizeCanvas, 60);
       $('cvr-rail').style.display = tagging ? 'none' : 'flex';
       canvas.style.pointerEvents = tagging ? 'none' : 'auto';
       if (tagging && !tagger && window.CourtVisionTagger) {

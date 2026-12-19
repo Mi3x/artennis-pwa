@@ -1,5 +1,5 @@
 /* TactIQ Studio service worker — app shell precache + cache-first runtime */
-const CACHE = "tactiq-studio-v6";  // v6: clearer serve labels (T / Body / Wide)
+const CACHE = "tactiq-studio-v7";  // v7: tag mode = video left, tools right
 const SHELL = [
   "./",
   "./index.html",
