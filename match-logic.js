@@ -22,12 +22,14 @@ const LOSS_CAUSE_MAP = {
   serve: 'unreturnable',
   opp_double_fault: 'double_fault',
 };
-const ZONES = ['net_play', 'middle_court', 'ahead_baseline', 'behind_baseline'];
+const ZONES = ['net_play', 'middle_court', 'ahead_baseline', 'behind_baseline', 'deep'];
+const LANDS = ['A', 'B', 'C', 'D'];          // v5: where the ball landed, left→right from the hitter's view
+const MISSES = ['net', 'long', 'wide'];       // v5: where an error went
 const WINGS = ['fh', 'bh'];
-const SHOT_TYPES = ['drive', 'cross', 'angle', 'dtl', 'volley', 'slice', 'smash', 'drop', 'lob'];
+const SHOT_TYPES = ['drive', 'cross', 'dtl', 'angle', 'deep', 'slice', 'volley', 'drop', 'lob', 'smash'];
 const SHOT_LABELS = {
   drive: 'Drive', cross: 'Cross', angle: 'Angle', dtl: 'D.line', volley: 'Volley',
-  slice: 'Slice', smash: 'Smash', drop: 'Drop', lob: 'Lob',
+  slice: 'Slice', smash: 'Smash', drop: 'Drop', lob: 'Lob', deep: 'Deep',
   cross_court: 'Cross', down_the_line: 'D.line', drop_shot: 'Drop', // legacy
 };
 
@@ -135,6 +137,10 @@ function savePoint(match, { winner, winCause, endDetail = null, shotDetail = nul
     zone: shotDetail?.zone ?? null,
     wing: shotDetail?.wing ?? null,
     shot_type: shotDetail?.shotType ?? null,
+    // v5: last shot extras + the shot that forced the error
+    end_land: shotDetail?.land ?? null,        // winner: A–D
+    end_miss: shotDetail?.miss ?? null,        // error: net | long | wide
+    forcing: shotDetail?.forcing ?? null,      // forced error: { wing, shot_type, zone, land }
     ts: new Date().toISOString(),
   };
   match.points.push(record);
@@ -373,7 +379,7 @@ const CourtVisionMatch = {
   newMatch, recordServe, recordStroke, undoStroke, suggestWing, lastStroke,
   derivePointEnd, savePoint, undoLastPoint, toggleServer, getStats, getScore, lastHitter, pointSides,
   saveMatch, loadMatch, listMatches, deleteMatch,
-  WIN_CAUSES, LOSS_CAUSE_MAP, ZONES, WINGS, SHOT_TYPES, SHOT_LABELS,
+  WIN_CAUSES, LOSS_CAUSE_MAP, ZONES, WINGS, SHOT_TYPES, SHOT_LABELS, LANDS, MISSES,
 };
 if (typeof window !== 'undefined') window.CourtVisionMatch = CourtVisionMatch;
 if (typeof module !== 'undefined') module.exports = CourtVisionMatch;

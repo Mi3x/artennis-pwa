@@ -1,5 +1,5 @@
 /* TactIQ Studio service worker — app shell precache + cache-first runtime */
-const CACHE = "tactiq-studio-v9";  // v9: serve placement split into deuce + ad boxes
+const CACHE = "tactiq-studio-v10";  // v10 (Studio v5.0): new end-of-rally card
 const SHELL = [
   "./",
   "./index.html",

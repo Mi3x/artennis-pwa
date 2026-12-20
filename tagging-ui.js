@@ -70,7 +70,29 @@
     border-radius:10px;padding:11px 12px;font-size:14px;font-family:inherit;margin-bottom:10px}
   .cvt-wings{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   .cvt-wingtitle{font-size:12px;font-weight:700;text-align:center;margin:0 0 6px}
-  .cvt-shotgrid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px}
+  .cvt-shotgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+  .cvt-shotgrid .cvt-cell{padding:10px 1px;font-size:11px}
+  .cvt-shotgrid .cvt-cell.sel{padding:9px 0}
+  /* v5 end-of-rally card */
+  .cvt-two{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+  .cvt-two.dual{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .cvt-two.dual>div:first-child{border-right:1px solid #2a4a6b;padding-right:12px}
+  @media (max-width:640px){.cvt-two.dual{grid-template-columns:minmax(0,1fr)}.cvt-two.dual>div:first-child{border-right:0;padding-right:0;border-bottom:1px solid #2a4a6b;padding-bottom:12px}}
+  .cvt-coltitle{font-size:13px;font-weight:600;margin:0 0 8px;color:#f0f7ec}
+  .cvt-req{font-size:10px;border-radius:6px;padding:1px 7px;margin-left:6px;background:#5a2a1c;color:#ffd5c2;font-weight:600}
+  .cvt-opt{font-size:10px;color:#8fa9c4;margin-left:6px;font-weight:400}
+  .cvt-sub{font-size:12px;font-weight:600;margin:10px 0 4px;color:#cfdbe8}
+  .cvt-row{display:flex;gap:4px}
+  .cvt-row button{flex:1;background:#1a3550;border:1px solid #2a4a6b;color:#d9f64b;border-radius:8px;
+    padding:8px 2px;font-size:11px;cursor:pointer;font-family:inherit}
+  .cvt-row button.sel{background:#d9f64b;color:#0b1e33;border-color:#d9f64b;font-weight:600}
+  .cvt-lands{display:flex;border:1.5px solid #f0f7ec;border-radius:4px;overflow:hidden}
+  .cvt-lands button{flex:1;background:#1a3550;border:0;border-right:1px solid #3d5f80;color:#d9f64b;
+    padding:14px 0;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit}
+  .cvt-lands button:last-child{border-right:0}
+  .cvt-lands button.sel{background:#d9f64b;color:#0b1e33}
+  .cvt-net{border-top:2px dashed #f0f7ec;margin-top:5px;padding-top:2px;font-size:10px;color:#8fa9c4;text-align:center}
+  .cvt-err{color:#e8975a;font-size:12px;text-align:center;min-height:16px;margin:8px 0 0}
   .cvt-cell{position:relative;background:#1a3550;border:1px solid #2a4a6b;color:#f0f7ec;
     border-radius:10px;padding:12px 2px;font-size:12px;text-align:center;cursor:pointer;font-family:inherit}
   .cvt-cell[data-wing="fh"]{color:#d9f64b}
@@ -124,7 +146,9 @@
   const detailCellsHTML = wing => M.SHOT_TYPES.map(sh =>
     `<button class="cvt-cell cvt-dcell" data-wing="${wing}" data-shot="${sh}">${M.SHOT_LABELS[sh]}</button>`).join('');
 
-  const ZONE_LABELS = { net_play: 'Net play', middle_court: 'Middle court', ahead_baseline: 'Ahead of baseline', behind_baseline: 'Behind baseline' };
+  const ZONE_LABELS = { net_play: 'Net play', middle_court: 'Middle court', ahead_baseline: 'Ahead of baseline', behind_baseline: 'Behind baseline', deep: 'Deep (well behind)' };
+  const ZONE_SHORT = { net_play: 'Net', middle_court: 'Mid', ahead_baseline: 'Ahead', behind_baseline: 'Behind', deep: 'Deep' };
+  const MISS_LABELS = { net: 'Net', long: 'Long', wide: 'Wide' };
   const BAR_DEFS = [
     ['How you won', [['consistency', 'Consistency play'], ['aggressive', 'Aggressive play'], ['serve', 'Serve play'], ['opp_double_faults', 'Opp. double faults']], 'how_you_won', ''],
     ['How you lost', [['your_unforced_errors', 'Your unforced errors'], ['opp_aggressive', 'Opp. aggressive play'], ['opp_serve', 'Opp. serve'], ['your_double_faults', 'Your double faults']], 'how_you_lost', 'loss'],
@@ -139,7 +163,8 @@
     const P = match.players;
     const head = ['point', 'winner', 'server', 'win_cause', 'loss_cause', 'end_detail',
       'serve', 'serve_placement', 'shots_in_rally', 'rally_shots',
-      'final_wing', 'final_shot', 'zone', 'video_time'];
+      'final_wing', 'final_shot', 'zone', 'last_hitter', 'error_went', 'landed',
+      'forcing_wing', 'forcing_shot', 'forcing_from', 'forcing_landed', 'video_time'];
     const rows = match.points.map(p => {
       const strokes = (p.strokes || []).map(x => {
         const w = (x && x.wing) ? x.wing : (typeof x === 'string' ? x : '');
@@ -148,7 +173,9 @@
       }).join(' | ');
       return [p.n, P[p.winner], P[p.server], p.win_cause, p.loss_cause, p.end_detail || '',
         p.serve || '', p.serve_placement || '', p.shots_in_rally || 0, strokes,
-        p.wing || '', SL(p.shot_type), p.zone || '', fmtTime(p.video_time)];
+        p.wing || '', SL(p.shot_type), p.zone || '', P[M.lastHitter(p)] || '', p.end_miss || '', p.end_land || '',
+        p.forcing ? (p.forcing.wing || '') : '', p.forcing ? SL(p.forcing.shot_type) : '',
+        p.forcing ? (p.forcing.zone || '') : '', p.forcing ? (p.forcing.land || '') : '', fmtTime(p.video_time)];
     });
     const esc = v => {
       const t = String(v == null ? '' : v);
@@ -305,12 +332,46 @@
         `<span>${k}</span><span><span style="color:#d9f64b">${v.w} winners</span> · <span style="color:#e8975a">${v.e} errors</span></span>`)));
     }
 
+    // v5: where errors went + the patterns that won points (winner shots and forcing shots)
+    const desc = (wing, shot, zone, land) => [
+      wing ? wing.toUpperCase() + (shot ? ' ' + (M.SHOT_LABELS[shot] || shot) : '') : (shot ? (M.SHOT_LABELS[shot] || shot) : ''),
+      zone ? 'from ' + (ZONE_SHORT[zone] || zone) : '', land ? '→ ' + land : ''].filter(Boolean).join(' · ');
+    const errPts = match.points.filter(p => p.end_miss);
+    if (errPts.length) {
+      container.appendChild(el('p', 'cvt-q', 'Where the errors went'));
+      ['A', 'B'].forEach(w => {
+        const mine = errPts.filter(p => M.lastHitter(p) === w);
+        if (!mine.length) return;
+        const c = { net: 0, long: 0, wide: 0 }; mine.forEach(p => { if (c[p.end_miss] != null) c[p.end_miss]++; });
+        container.appendChild(el('div', 'cvt-stat', `<span>${P[w]}</span><span style="color:#e8975a">Net ${c.net} · Long ${c.long} · Wide ${c.wide}</span>`));
+      });
+    }
+    const pats = { A: {}, B: {} };
+    match.points.forEach(p => {
+      if (p.end_detail === 'winner' && (p.wing || p.zone || p.end_land)) {
+        const k = desc(p.wing, p.shot_type, p.zone, p.end_land) + ' (winner)';
+        pats[p.winner][k] = (pats[p.winner][k] || 0) + 1;
+      }
+      if (p.end_detail === 'forced_error' && p.forcing) {
+        const f = p.forcing, k = desc(f.wing, f.shot_type, f.zone, f.land) + ' (forced error)';
+        pats[p.winner][k] = (pats[p.winner][k] || 0) + 1;
+      }
+    });
+    ['A', 'B'].forEach(w => {
+      const e = Object.entries(pats[w]);
+      if (!e.length) return;
+      container.appendChild(el('p', 'cvt-q', 'Patterns that won points · ' + P[w]));
+      e.sort((a, b) => b[1] - a[1]).forEach(([k, n]) =>
+        container.appendChild(el('div', 'cvt-stat', `<span>${k}</span><span style="color:#d9f64b">${n}</span>`)));
+    });
+
     if (match.points.length) {
       container.appendChild(el('p', 'cvt-q', 'Point log'));
       const causeL = { consistency: 'consistency', aggressive: 'aggressive', serve: 'serve', opp_double_fault: 'opp. DF' };
       const endL = { winner: '🎯', forced_error: '💪', unforced_error: '❌', double_fault: '🎁' };
       match.points.slice().reverse().forEach(p => {
-        const shot = p.shot_type ? ` · ${P[M.lastHitter(p)] || ''} ${(p.wing || '').toUpperCase()} ${(M.SHOT_LABELS[p.shot_type] || p.shot_type)}` : '';
+        const shot = (p.shot_type ? ` · ${P[M.lastHitter(p)] || ''} ${(p.wing || '').toUpperCase()} ${(M.SHOT_LABELS[p.shot_type] || p.shot_type)}` : '') +
+          (p.end_miss ? ' → ' + MISS_LABELS[p.end_miss] : '') + (p.end_land ? ' → ' + p.end_land : '');
         const srv = p.serve ? ` · ${p.serve.replace(/_/g, ' ')}` : '';
         const vt = (p.video_time != null)
           ? ` <span style="color:#3d5f80">· ${String(Math.floor(p.video_time / 60)).padStart(2, '0')}:${String(Math.floor(p.video_time % 60)).padStart(2, '0')}</span>` : '';
@@ -339,6 +400,7 @@
     const floating = !opts.mount;
     let match = null;
     let selZone = null, selWing = null, selShot = null, pending = null;
+    let shotL = {}, shotF = {};   // v5: last shot (whoever ended the rally) + forcing shot
     let secondServe = false, selFirstServer = 'A';
     let aiHint = null;                 // v4.4 suggestion from TactIQ (never auto-saved)
     let savedCount = 0;
@@ -406,19 +468,8 @@
           <p class="cvt-label" data-r="shothead" style="margin:0"></p>
           <button class="cvt-x" data-r="backpoint">← back</button>
         </div>
-        <div class="cvt-chipauto">
-          <span style="background:#d9f64b;border-radius:8px;font-size:10px;color:#0b1e33;padding:1px 6px">auto</span>
-          <b data-r="shotchip">—</b>
-          <button class="cvt-x" data-r="changeshot" style="margin-left:auto;text-decoration:underline">change</button>
-        </div>
-        <div class="cvt-changegrids" data-r="changegrids">
-          <div class="cvt-wings">
-            <div><p class="cvt-wingtitle" style="font-size:10px;color:#d9f64b">FH</p><div class="cvt-shotgrid">${detailCellsHTML('fh')}</div></div>
-            <div><p class="cvt-wingtitle" style="font-size:10px">BH</p><div class="cvt-shotgrid">${detailCellsHTML('bh')}</div></div>
-          </div>
-        </div>
-        <p class="cvt-q">Hit from where?</p>
-        <div class="cvt-zone" data-r="zones"></div>
+        <div class="cvt-two" data-r="two"><div data-r="colF"></div><div data-r="colL"></div></div>
+        <p class="cvt-err" data-r="shoterr"></p>
         <button class="cvt-save" data-r="saveshot">Save ✓</button>
         <button class="cvt-x" data-r="skipshot" style="display:block;margin:8px auto 0">skip</button>
       </div>
@@ -486,51 +537,101 @@
       return names()[d.winner] + ' wins · ' + (c[d.winCause] || d.winCause);
     }
     function onPointEnd(who, how) {
+      // v5: every rally ending opens the shot card. `who` = the player who hit the last shot.
       const d = M.derivePointEnd(match, who, how);
-      const needDetail = (who === 'A') || (who === 'B' && how === 'forced');
-      if (needDetail) {
-        pending = d;
-        const last = M.lastStroke(match);
-        selWing = last ? last.wing : null; selShot = last ? last.shot : null; selZone = null;
-        openShotCard(d); show('shot');
-      } else {
-        M.savePoint(match, { winner: d.winner, winCause: d.winCause, endDetail: d.endDetail, videoTime: vtime() });
-        backToLive();
+      pending = Object.assign({}, d, { ender: who, how });
+      const last = M.lastStroke(match);            // rally taps are your player's (A) strokes
+      shotL = {}; shotF = {};
+      if (last && last.wing) {
+        if (who === 'A') shotL = { wing: last.wing, shot: last.shot || null };
+        else if (how === 'forced' && d.winner === 'A') shotF = { wing: last.wing, shot: last.shot || null };
       }
+      if (aiHint && aiHint.zone) shotL.zone = aiHint.zone;
+      openShotCard(); show('shot');
     }
 
-    // ---- shot detail ----
-    function openShotCard(d) {
-      $('shothead').textContent = endSummary(d) + ' · shot detail';
-      updateChip();
-      $('changegrids').classList.remove('show');
-      panel.querySelectorAll('.cvt-dcell').forEach(x =>
-        x.classList.toggle('sel', x.dataset.wing === selWing && x.dataset.shot === selShot));
-      const z = $('zones'); z.innerHTML = '';
-      M.ZONES.forEach(k => {
-        const b = el('button', '', ZONE_LABELS[k]);
-        b.onclick = () => { selZone = k; [...z.children].forEach(x => x.classList.remove('sel')); b.classList.add('sel'); };
-        if (aiHint && aiHint.zone === k && !selZone) { selZone = k; b.classList.add('sel'); }
-        z.appendChild(b);
+    // ---- shot detail (v5) ----
+    function buildCol(box, st, o) {
+      box.innerHTML = '';
+      box.appendChild(el('p', 'cvt-coltitle', o.title +
+        (o.required ? '<span class="cvt-req">required</span>' : '<span class="cvt-opt">optional</span>')));
+      const mkRow = (cls, keys, labels, field, small) => {
+        const r = el('div', cls);
+        keys.forEach(k => {
+          const b = el('button', '', labels[k] || k);
+          if (st[field] === k) b.classList.add('sel');
+          b.onclick = () => {
+            st[field] = (st[field] === k) ? null : k;
+            [...r.children].forEach(x => x.classList.toggle('sel', x === b && st[field] === k));
+            if (field === 'wing') paintGrid();
+            $('shoterr').textContent = '';
+          };
+          r.appendChild(b);
+        });
+        return r;
+      };
+      box.appendChild(mkRow('cvt-row', M.WINGS, { fh: 'FH · forehand', bh: 'BH · backhand' }, 'wing'));
+      const grid = el('div', 'cvt-shotgrid'); grid.style.marginTop = '6px';
+      M.SHOT_TYPES.forEach(sh => {
+        const b = el('button', 'cvt-cell', M.SHOT_LABELS[sh]); b.dataset.shot = sh;
+        b.onclick = () => {
+          if (!st.wing) { $('shoterr').textContent = 'Pick FH or BH first'; return; }
+          st.shot = (st.shot === sh) ? null : sh; paintGrid(); $('shoterr').textContent = '';
+        };
+        grid.appendChild(b);
       });
-      if (!selWing || !selShot) $('changegrids').classList.add('show');
+      function paintGrid() {
+        [...grid.children].forEach(b => {
+          b.classList.toggle('sel', b.dataset.shot === st.shot);
+          b.dataset.wing = st.wing || '';
+          b.style.opacity = st.wing ? '1' : '.45';
+        });
+      }
+      box.appendChild(grid); paintGrid();
+      box.appendChild(el('p', 'cvt-sub', 'Hit from where?'));
+      box.appendChild(mkRow('cvt-row', M.ZONES, ZONE_SHORT, 'zone'));
+      if (o.miss) {
+        box.appendChild(el('p', 'cvt-sub', 'Where did it go?'));
+        box.appendChild(mkRow('cvt-row', M.MISSES, MISS_LABELS, 'miss'));
+      }
+      if (o.land) {
+        box.appendChild(el('p', 'cvt-sub', 'Where did it land? <span class="cvt-opt">left → right, from the hitter\'s view</span>'));
+        box.appendChild(mkRow('cvt-lands', M.LANDS, {}, 'land'));
+        box.appendChild(el('div', 'cvt-net', 'net · hitter is on this side'));
+      }
     }
-    const updateChip = () => $('shotchip').textContent = (selWing && selShot)
-      ? selWing.toUpperCase() + ' · ' + (M.SHOT_LABELS[selShot] || selShot)
-      : 'No shot tapped — pick one';
-    $('changeshot').onclick = () => $('changegrids').classList.toggle('show');
-    panel.querySelectorAll('.cvt-dcell').forEach(b => b.onclick = e => {
-      const c = e.currentTarget;
-      selWing = c.dataset.wing; selShot = c.dataset.shot;
-      panel.querySelectorAll('.cvt-dcell').forEach(x => x.classList.remove('sel'));
-      c.classList.add('sel'); updateChip();
-    });
+    function openShotCard() {
+      const d = pending, other = d.ender === 'A' ? 'B' : 'A';
+      const isErr = d.how !== 'winner', forced = d.how === 'forced';
+      const howL = { winner: 'winner', forced: 'forced error', unforced: 'unforced error' }[d.how];
+      $('shothead').textContent = names()[d.winner] + ' wins · ' + names()[d.ender] + ' ' + howL;
+      $('two').classList.toggle('dual', forced);
+      $('colF').style.display = forced ? '' : 'none';
+      if (forced) buildCol($('colF'), shotF, { title: '1 · ' + names()[other] + "'s forcing shot", required: false, land: true });
+      buildCol($('colL'), shotL, {
+        title: (forced ? '2 · ' : '') + names()[d.ender] + "'s last shot" + (isErr ? ' (error)' : ' (winner)'),
+        required: isErr, miss: isErr, land: !isErr });
+      $('skipshot').style.display = isErr ? 'none' : 'block';
+      $('shoterr').textContent = '';
+    }
     function finishPending(detail) {
       if (!pending) return;
       M.savePoint(match, { winner: pending.winner, winCause: pending.winCause, endDetail: pending.endDetail, shotDetail: detail, videoTime: vtime() });
       pending = null; backToLive();
     }
-    $('saveshot').onclick = () => finishPending((selZone || (selWing && selShot)) ? { zone: selZone, wing: selWing, shotType: selShot } : null);
+    $('saveshot').onclick = () => {
+      if (!pending) return;
+      const isErr = pending.how !== 'winner';
+      if (isErr && !(shotL.wing && shotL.shot)) {
+        $('shoterr').textContent = 'Pick ' + names()[pending.ender] + "'s last shot first (FH/BH + shot)";
+        return;
+      }
+      const f = (pending.how === 'forced' && (shotF.wing || shotF.shot || shotF.zone || shotF.land))
+        ? { wing: shotF.wing || null, shot_type: shotF.shot || null, zone: shotF.zone || null, land: shotF.land || null } : null;
+      const any = shotL.wing || shotL.shot || shotL.zone || shotL.land || shotL.miss || f;
+      finishPending(any ? { zone: shotL.zone || null, wing: shotL.wing || null, shotType: shotL.shot || null,
+        land: shotL.land || null, miss: shotL.miss || null, forcing: f } : null);
+    };
     $('skipshot').onclick = () => finishPending(null);
 
     // ---- live screen ----
@@ -586,7 +687,7 @@
       }
     }
     function backToLive() {
-      selZone = selWing = selShot = null; pending = null; secondServe = false;
+      selZone = selWing = selShot = null; pending = null; secondServe = false; shotL = {}; shotF = {};
       panel.querySelectorAll('.sel').forEach(x => x.classList.remove('sel'));
       refreshAll(); M.saveMatch(match); show('live');
       if (match && match.points.length > savedCount && opts.onPointSaved) {
