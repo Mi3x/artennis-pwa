@@ -1,5 +1,5 @@
 /* TactIQ Studio service worker — app shell precache + cache-first runtime */
-const CACHE = "tactiq-studio-v12";  // v12 (Studio v5.2): forced vs unforced in last-shot stats
+const CACHE = "tactiq-studio-v13";  // v13 (Studio v5.3): My matches refreshes on open
 const SHELL = [
   "./",
   "./index.html",

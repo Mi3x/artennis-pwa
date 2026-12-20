@@ -685,6 +685,8 @@ function switchTab(name) {
   document.querySelectorAll("nav button").forEach(b =>
     b.classList.toggle("on", b.dataset.tab === name));
   if (name === "stats") renderStats();
+  // v5.3: refresh My matches every time the tab opens (matches tagged in Video review were not showing)
+  if (name === "matches" && window.CourtVisionTagger) CourtVisionTagger.renderMatchesTab(document.getElementById("cv-breakdown"));
   // v4.6: on REVIEW, tag from the video (Tag button) — hide the courtside 🎾 panel so the two don't overlap
   const fab = document.querySelector(".cvt-fab"), fp = document.querySelector(".cvt-panel.float");
   if (fab) fab.style.display = (name === "review") ? "none" : "";
