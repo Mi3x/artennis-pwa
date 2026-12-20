@@ -1,5 +1,5 @@
 /* TactIQ Studio service worker — app shell precache + cache-first runtime */
-const CACHE = "tactiq-studio-v11";  // v11 (Studio v5.1): bigger buttons, Behind/Deep behind the baseline
+const CACHE = "tactiq-studio-v12";  // v12 (Studio v5.2): forced vs unforced in last-shot stats
 const SHELL = [
   "./",
   "./index.html",

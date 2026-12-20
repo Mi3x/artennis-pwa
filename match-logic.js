@@ -336,11 +336,11 @@ function getStats(match) {
     // shot_map = your player's last shots only; opp_shot_map = the opponent's.
     shot_map: pts.filter(p => (p.zone || p.wing) && lastHitter(p) === 'A').map(p => ({
       outcome: p.winner === 'A' ? 'aggressive_win' : 'unforced_error',
-      zone: p.zone, wing: p.wing, shot_type: p.shot_type,
+      zone: p.zone, wing: p.wing, shot_type: p.shot_type, end: p.end_detail || null,
     })),
     opp_shot_map: pts.filter(p => (p.zone || p.wing) && lastHitter(p) === 'B').map(p => ({
       outcome: p.winner === 'B' ? 'aggressive_win' : 'unforced_error',
-      zone: p.zone, wing: p.wing, shot_type: p.shot_type,
+      zone: p.zone, wing: p.wing, shot_type: p.shot_type, end: p.end_detail || null,
     })),
   };
 }

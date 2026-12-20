@@ -302,25 +302,29 @@
         `<span>${r.wing.toUpperCase()} ${M.SHOT_LABELS[r.shot] || r.shot}</span><span>${r.n} hit · <span style="color:${r.errors ? '#e8975a' : '#d9f64b'}">${r.errors} err</span> · ${r.in_play_pct}% in</span>`)));
     }
 
+    // v5.2: split last-shot outcomes into winners / forced errors / unforced errors
+    const tally = list => {
+      const t = { w: 0, f: 0, u: 0 };
+      list.forEach(x => { if (x.outcome === 'aggressive_win') t.w++; else if (x.end === 'forced_error') t.f++; else t.u++; });
+      return t;
+    };
+    const fmtT = t => `<span><span style="color:#d9f64b">${t.w} winner${t.w === 1 ? '' : 's'}</span> · ` +
+      `<span style="color:#f2c14e">${t.f} forced err</span> · <span style="color:#e8975a">${t.u} unforced err</span></span>`;
     if (s.shot_map.length) {
       container.appendChild(el('p', 'cvt-q', 'Shot selection & court position · ' + P.A + "'s last shots"));
       M.ZONES.forEach(z => {
         const inZone = s.shot_map.filter(x => x.zone === z);
         if (!inZone.length) return;
-        const w = inZone.filter(x => x.outcome === 'aggressive_win').length;
-        container.appendChild(el('div', 'cvt-stat',
-          `<span>${ZONE_LABELS[z]}</span><span><span style="color:#d9f64b">${w} won</span> · <span style="color:#e8975a">${inZone.length - w} errors</span></span>`));
+        container.appendChild(el('div', 'cvt-stat', `<span>${ZONE_LABELS[z]}</span>${fmtT(tally(inZone))}`));
       });
       const byShot = {};
       s.shot_map.forEach(x => {
         if (!x.wing || !x.shot_type) return;
         const k = x.wing.toUpperCase() + ' ' + (M.SHOT_LABELS[x.shot_type] || x.shot_type);
-        byShot[k] = byShot[k] || { w: 0, e: 0 };
-        x.outcome === 'aggressive_win' ? byShot[k].w++ : byShot[k].e++;
+        (byShot[k] = byShot[k] || []).push(x);
       });
-      Object.entries(byShot).sort((a, b) => (b[1].w + b[1].e) - (a[1].w + a[1].e)).forEach(([k, v]) =>
-        container.appendChild(el('div', 'cvt-stat',
-          `<span>${k}</span><span><span style="color:#d9f64b">${v.w} won</span> · <span style="color:#e8975a">${v.e} errors</span></span>`)));
+      Object.entries(byShot).sort((a, b) => b[1].length - a[1].length).forEach(([k, v]) =>
+        container.appendChild(el('div', 'cvt-stat', `<span>${k}</span>${fmtT(tally(v))}`)));
     }
     if ((s.opp_shot_map || []).length) {
       container.appendChild(el('p', 'cvt-q', P.B + "'s last shots (opponent)"));
@@ -328,11 +332,10 @@
       s.opp_shot_map.forEach(x => {
         const k = (x.wing ? x.wing.toUpperCase() + ' ' + (M.SHOT_LABELS[x.shot_type] || x.shot_type || '') : '') +
                   (x.zone ? (x.wing ? ' · ' : '') + ZONE_LABELS[x.zone] : '');
-        ob[k] = ob[k] || { w: 0, e: 0 };
-        x.outcome === 'aggressive_win' ? ob[k].w++ : ob[k].e++;
+        (ob[k] = ob[k] || []).push(x);
       });
-      Object.entries(ob).forEach(([k, v]) => container.appendChild(el('div', 'cvt-stat',
-        `<span>${k}</span><span><span style="color:#d9f64b">${v.w} winners</span> · <span style="color:#e8975a">${v.e} errors</span></span>`)));
+      Object.entries(ob).sort((a, b) => b[1].length - a[1].length).forEach(([k, v]) =>
+        container.appendChild(el('div', 'cvt-stat', `<span>${k}</span>${fmtT(tally(v))}`)));
     }
 
     // v5: where errors went + the patterns that won points (winner shots and forcing shots)
