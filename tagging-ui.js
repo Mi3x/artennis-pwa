@@ -70,9 +70,12 @@
     border-radius:10px;padding:11px 12px;font-size:14px;font-family:inherit;margin-bottom:10px}
   .cvt-wings{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   .cvt-wingtitle{font-size:12px;font-weight:700;text-align:center;margin:0 0 6px}
-  .cvt-shotgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
-  .cvt-shotgrid .cvt-cell{padding:10px 1px;font-size:11px}
-  .cvt-shotgrid .cvt-cell.sel{padding:9px 0}
+  .cvt-shotgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+  .cvt-shotgrid .cvt-cell{padding:13px 2px;font-size:13px}
+  .cvt-shotgrid .cvt-cell.sel{padding:12px 1px}
+  .cvt-wings{grid-template-columns:1fr !important;gap:12px !important}
+  .cvt-serves{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:12px}
+  .cvt-serves .cvt-btn{padding:11px 4px;font-size:13px;white-space:nowrap}
   /* v5 end-of-rally card */
   .cvt-two{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
   .cvt-two.dual{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
@@ -82,10 +85,10 @@
   .cvt-req{font-size:10px;border-radius:6px;padding:1px 7px;margin-left:6px;background:#5a2a1c;color:#ffd5c2;font-weight:600}
   .cvt-opt{font-size:10px;color:#8fa9c4;margin-left:6px;font-weight:400}
   .cvt-sub{font-size:12px;font-weight:600;margin:10px 0 4px;color:#cfdbe8}
-  .cvt-row{display:flex;gap:4px}
-  .cvt-row button{flex:1;background:#1a3550;border:1px solid #2a4a6b;color:#d9f64b;border-radius:8px;
-    padding:8px 2px;font-size:11px;cursor:pointer;font-family:inherit}
-  .cvt-row button.sel{background:#d9f64b;color:#0b1e33;border-color:#d9f64b;font-weight:600}
+  .cvt-opts{display:flex;gap:5px}
+  .cvt-opts button{flex:1;background:#1a3550;border:1px solid #2a4a6b;color:#d9f64b;border-radius:10px;
+    padding:11px 2px;font-size:13px;cursor:pointer;font-family:inherit}
+  .cvt-opts button.sel{background:#d9f64b;color:#0b1e33;border-color:#d9f64b;font-weight:600}
   .cvt-lands{display:flex;border:1.5px solid #f0f7ec;border-radius:4px;overflow:hidden}
   .cvt-lands button{flex:1;background:#1a3550;border:0;border-right:1px solid #3d5f80;color:#d9f64b;
     padding:14px 0;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit}
@@ -432,8 +435,8 @@
         <div class="cvt-aihint" data-r="aihint"></div>
         <div class="cvt-score" data-r="scoreboard"></div>
         <div class="cvt-ends" data-r="ends">🔄 Change ends</div>
-        <div class="cvt-row">
-          <span style="font-size:12px;color:#9fb3c8" data-r="server"></span>
+        <p style="font-size:12px;color:#9fb3c8;margin:0 0 6px" data-r="server"></p>
+        <div class="cvt-serves">
           <button class="cvt-btn cvt-pill cvt-serve" data-pl="t">1st in · T</button>
           <button class="cvt-btn cvt-pill cvt-serve" data-pl="body">1st in · Body</button>
           <button class="cvt-btn cvt-pill cvt-serve" data-pl="angle">1st in · Wide</button>
@@ -441,11 +444,11 @@
           <button class="cvt-btn cvt-pill cvt-acebtn" data-pl="t">⚡Ace · T</button>
           <button class="cvt-btn cvt-pill cvt-acebtn" data-pl="body">⚡Ace · Body</button>
           <button class="cvt-btn cvt-pill cvt-acebtn" data-pl="angle">⚡Ace · Wide</button>
-          <button class="cvt-btn cvt-pill" data-r="undoserve" style="margin-left:auto">↩ undo serve</button>
+          <button class="cvt-btn cvt-pill" data-r="undoserve">↩ undo serve</button>
         </div>
         <div class="cvt-row" style="justify-content:space-between">
           <span style="font-size:12px;color:#9fb3c8" data-r="tally">Rally: FH 0 · BH 0</span>
-          <button class="cvt-btn cvt-pill" data-r="undo">↩ undo</button>
+          <button class="cvt-btn cvt-pill" data-r="undo" style="padding:9px 18px">↩ undo</button>
         </div>
         <div class="cvt-wings">
           <div><p class="cvt-wingtitle" style="color:#d9f64b">FH · forehand</p><div class="cvt-shotgrid">${cellsHTML('fh')}</div></div>
@@ -570,7 +573,7 @@
         });
         return r;
       };
-      box.appendChild(mkRow('cvt-row', M.WINGS, { fh: 'FH · forehand', bh: 'BH · backhand' }, 'wing'));
+      box.appendChild(mkRow('cvt-opts', M.WINGS, { fh: 'FH · forehand', bh: 'BH · backhand' }, 'wing'));
       const grid = el('div', 'cvt-shotgrid'); grid.style.marginTop = '6px';
       M.SHOT_TYPES.forEach(sh => {
         const b = el('button', 'cvt-cell', M.SHOT_LABELS[sh]); b.dataset.shot = sh;
@@ -589,10 +592,10 @@
       }
       box.appendChild(grid); paintGrid();
       box.appendChild(el('p', 'cvt-sub', 'Hit from where?'));
-      box.appendChild(mkRow('cvt-row', M.ZONES, ZONE_SHORT, 'zone'));
+      box.appendChild(mkRow('cvt-opts', M.ZONES, ZONE_SHORT, 'zone'));
       if (o.miss) {
         box.appendChild(el('p', 'cvt-sub', 'Where did it go?'));
-        box.appendChild(mkRow('cvt-row', M.MISSES, MISS_LABELS, 'miss'));
+        box.appendChild(mkRow('cvt-opts', M.MISSES, MISS_LABELS, 'miss'));
       }
       if (o.land) {
         box.appendChild(el('p', 'cvt-sub', 'Where did it land? <span class="cvt-opt">left → right, from the hitter\'s view</span>'));

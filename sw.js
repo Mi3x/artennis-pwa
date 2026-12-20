@@ -1,5 +1,5 @@
 /* TactIQ Studio service worker — app shell precache + cache-first runtime */
-const CACHE = "tactiq-studio-v10";  // v10 (Studio v5.0): new end-of-rally card
+const CACHE = "tactiq-studio-v11";  // v11 (Studio v5.1): bigger buttons, Behind/Deep behind the baseline
 const SHELL = [
   "./",
   "./index.html",

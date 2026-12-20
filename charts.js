@@ -153,7 +153,8 @@
     const s = M.getStats(match);
     const zones = ['net_play', 'middle_court', 'ahead_baseline', 'behind_baseline', 'deep'];
     const zl = { net_play: 'Net', middle_court: 'Mid', ahead_baseline: 'Ahead', behind_baseline: 'Behind', deep: 'Deep' };
-    const bands = [[11, 31], [42, 31], [73, 33], [106, 33], [143, 26]]; // y, height (deep = behind the baseline)
+    // v5.1: Net/Mid/Ahead inside the court; Behind and Deep sit behind the baseline (y=118)
+    const bands = [[11, 34], [45, 36], [81, 37], [121, 24], [147, 24]]; // y, height
     let rects = '', texts = '';
     zones.forEach((z, i) => {
       const inZone = s.shot_map.filter(x => x.zone === z);
@@ -170,10 +171,12 @@
       const label = inZone.length ? `${zl[z]} ${w}W·${e}E` : `${zl[z]} –`;
       texts += `<text x="90" y="${y + h / 2 + 4}" text-anchor="middle" font-size="9" fill="${LINE_C}">${label}</text>`;
     });
-    return `<svg viewBox="0 0 180 174" style="width:100%;display:block" role="img" aria-label="Win and error zones">
+    return `<svg viewBox="0 0 186 174" style="width:100%;display:block" role="img" aria-label="Win and error zones">
       <rect x="22" y="6" width="136" height="166" fill="${COURT}" rx="4"/>
-      <rect x="33" y="11" width="114" height="128" fill="none" stroke="${LINE_C}" stroke-width="1.5"/>
       ${rects}
+      <rect x="33" y="11" width="114" height="107" fill="none" stroke="${LINE_C}" stroke-width="1.5"/>
+      <line x1="33" y1="118" x2="147" y2="118" stroke="${LINE_C}" stroke-width="2.5"/>
+      <text x="152" y="121" font-size="6.5" fill="${TXT}">baseline</text>
       <line x1="22" y1="6" x2="158" y2="6" stroke="${LINE_C}" stroke-width="2" stroke-dasharray="3 3"/>
       ${texts}
     </svg>`;
