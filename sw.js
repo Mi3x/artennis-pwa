@@ -1,5 +1,5 @@
 /* TactIQ Studio service worker — app shell precache + cache-first runtime */
-const CACHE = "tactiq-studio-v13";  // v13 (Studio v5.3): My matches refreshes on open
+const CACHE = "tactiq-studio-v14";  // v14 (Studio v6.0): team app — real Match analytics, LIVE/ANALYZE removed
 const SHELL = [
   "./",
   "./index.html",

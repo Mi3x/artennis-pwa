@@ -695,6 +695,11 @@
     function backToLive() {
       selZone = selWing = selShot = null; pending = null; secondServe = false; shotL = {}; shotF = {};
       panel.querySelectorAll('.sel').forEach(x => x.classList.remove('sel'));
+      // v6: keep the AI's rally length on the point just saved (feeds Match analytics)
+      if (match && match.points.length > savedCount && aiHint && aiHint.shots != null) {
+        const lp = match.points[match.points.length - 1];
+        if (lp.ai_shots == null) lp.ai_shots = aiHint.shots;
+      }
       refreshAll(); M.saveMatch(match); show('live');
       if (match && match.points.length > savedCount && opts.onPointSaved) {
         savedCount = match.points.length;
@@ -854,7 +859,142 @@
   }
 
   // ================= boot ==============================================
-  window.CourtVisionTagger = { create, renderBreakdown, renderMatchesTab,
+  // ---------- v6: Match analytics page (real data from tagged matches) ----------
+  let anId = null, anWho = 'A';
+  function renderAnalytics(container) {
+    if (!container) return;
+    const list = M.listMatches();
+    container.innerHTML = '';
+    if (!list.length) {
+      container.appendChild(el('p', 'cvt-label', 'No tagged matches yet — tag one in Video review, then come back here.'));
+      return;
+    }
+    if (!anId || !list.some(m => m.id === anId)) anId = list[0].id;
+    const match = M.loadMatch(anId);
+    if (!match) return;
+    const P = match.players, pts = match.points;
+    const box = el('div', '');
+    box.style.cssText = 'background:#12293f;border-radius:16px;padding:16px;color:#f0f7ec';
+    container.appendChild(box);
+
+    // match picker + player toggle
+    const top = el('div', ''); top.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px';
+    const sel = el('select', 'cvt-input'); sel.style.cssText = 'width:auto;margin:0;padding:8px 10px;font-size:13px';
+    list.forEach(m => {
+      const o = el('option', '', `${m.players.A} vs ${m.players.B} · ${new Date(m.createdAt).toLocaleDateString()} · ${m.points} pts`);
+      o.value = m.id; if (m.id === anId) o.selected = true; sel.appendChild(o);
+    });
+    sel.onchange = () => { anId = sel.value; renderAnalytics(container); };
+    top.appendChild(sel);
+    const tog = el('div', 'cvt-opts'); tog.style.marginLeft = 'auto';
+    ['A', 'B'].forEach(w => {
+      const b = el('button', anWho === w ? 'sel' : '', P[w]); b.style.padding = '8px 14px';
+      b.onclick = () => { anWho = w; renderAnalytics(container); };
+      tog.appendChild(b);
+    });
+    top.appendChild(tog);
+    box.appendChild(top);
+
+    const W = anWho, O = W === 'A' ? 'B' : 'A';
+    const sec = t => box.appendChild(el('p', 'cvt-q', t));
+    const note = t => { const n = el('p', 'cvt-label', t); n.style.margin = '4px 0 0'; box.appendChild(n); };
+
+    // KPI cards
+    const rl = pts.map(p => p.ai_shots).filter(x => x != null);
+    const srvPts = pts.filter(p => p.server === W && p.serve);
+    const firstIn = srvPts.filter(p => p.serve === 'first_in').length;
+    const won = pts.filter(p => p.winner === W).length;
+    const cards = el('div', 'cvt-cards'); cards.style.gridTemplateColumns = 'repeat(4,1fr)';
+    [[pts.length, 'Points played'], [won + ' / ' + pts.length, 'Points won · ' + P[W]],
+     [rl.length ? (rl.reduce((a, b) => a + b, 0) / rl.length).toFixed(1) : '–', 'Avg rally (shots)'],
+     [srvPts.length ? Math.round(100 * firstIn / srvPts.length) + '%' : '–', '1st serve in · ' + P[W]]]
+      .forEach(([v, l]) => cards.appendChild(el('div', 'cvt-card', `<b>${v}</b><span>${l}</span>`)));
+    box.appendChild(cards);
+
+    const bar = (label, segs, right, scale) => {   // scale: shared total so rows compare
+      const tot = Math.max(1, scale || segs.reduce((a, s) => a + s[0], 0));
+      const r = el('div', ''); r.style.cssText = 'display:flex;align-items:center;gap:8px;margin:6px 0;font-size:12px';
+      r.innerHTML = `<span style="width:92px;color:#cfdbe8">${label}</span>
+        <span style="flex:1;display:flex;height:14px;border-radius:4px;overflow:hidden;background:#1a3550">${
+          segs.map(([n, c]) => n ? `<span style="width:${100 * n / tot}%;background:${c}"></span>` : '').join('')}</span>
+        <span style="min-width:64px;text-align:right;color:#9fb3c8">${right}</span>`;
+      box.appendChild(r);
+    };
+    const LIME = '#d9f64b', AMB = '#f2c14e', ORG = '#e8975a';
+
+    // points won by rally length
+    sec('Points won by rally length · ' + P[W]);
+    if (rl.length) {
+      [['1–4 shots', 1, 4], ['5–8 shots', 5, 8], ['9+ shots', 9, 999]].forEach(([l, a, b]) => {
+        const inB = pts.filter(p => p.ai_shots != null && p.ai_shots >= a && p.ai_shots <= b);
+        const w = inB.filter(p => p.winner === W).length;
+        bar(l, [[w, LIME], [inB.length - w, '#3d5f80']], inB.length ? `${w} / ${inB.length}` : '–');
+      });
+      note(`rally length from TactIQ AI points · ${rl.length} of ${pts.length} points have it`);
+    } else note('Needs rally length from 🤖 TactIQ points — load the AI file in Video review before tagging.');
+
+    // how points ended by hit-from zone (player's own last shots)
+    sec('How ' + P[W] + "'s last shots ended · by hit-from zone");
+    const mine = pts.filter(p => M.lastHitter(p) === W && p.zone);
+    if (mine.length) {
+      M.ZONES.forEach(z => {
+        const inZ = mine.filter(p => p.zone === z);
+        const w = inZ.filter(p => p.end_detail === 'winner').length;
+        const f = inZ.filter(p => p.end_detail === 'forced_error').length;
+        const u = inZ.filter(p => p.end_detail === 'unforced_error').length;
+        bar(ZONE_SHORT[z], [[w, LIME], [f, AMB], [u, ORG]], inZ.length ? `${w}W · ${f}F · ${u}U` : '–', mine.length);
+      });
+      note('W winner · F forced error · U unforced error');
+    } else note('No hit-from zones tagged yet for ' + P[W] + '.');
+
+    // where winning shots landed (winners + forcing shots)
+    sec('Where ' + P[W] + "'s point-winning shots landed · A–D");
+    const land = { A: 0, B: 0, C: 0, D: 0 };
+    pts.forEach(p => {
+      if (p.winner !== W) return;
+      if (p.end_detail === 'winner' && p.end_land) land[p.end_land]++;
+      if (p.end_detail === 'forced_error' && p.forcing && p.forcing.land) land[p.forcing.land]++;
+    });
+    const lt = land.A + land.B + land.C + land.D, lm = Math.max(1, land.A, land.B, land.C, land.D);
+    if (lt) {
+      const cells = ['A', 'B', 'C', 'D'].map((k, i) => {
+        const op = land[k] ? (0.15 + 0.7 * land[k] / lm) : 0.04, dark = land[k] / lm > 0.5;
+        const x = 20 + i * 45;
+        return `<rect x="${x}" y="4" width="45" height="66" fill="${LIME}" fill-opacity="${op.toFixed(2)}"/>
+          <text x="${x + 22.5}" y="34" text-anchor="middle" font-size="15" font-weight="700" fill="${dark ? '#0b1e33' : LIME}">${k}</text>
+          <text x="${x + 22.5}" y="54" text-anchor="middle" font-size="11" fill="${dark ? '#0b1e33' : '#cfdbe8'}">${land[k]}</text>`;
+      }).join('');
+      const svg = el('div', '');
+      svg.innerHTML = `<svg viewBox="0 0 220 96" style="width:100%;max-width:420px;display:block;margin:0 auto" role="img" aria-label="Landing zones A to D">
+        <rect x="20" y="4" width="180" height="66" fill="#1a3550"/>${cells}
+        <rect x="20" y="4" width="180" height="66" fill="none" stroke="#f0f7ec" stroke-width="1.5"/>
+        <line x1="65" y1="4" x2="65" y2="70" stroke="#3d5f80"/><line x1="110" y1="4" x2="110" y2="70" stroke="#3d5f80"/><line x1="155" y1="4" x2="155" y2="70" stroke="#3d5f80"/>
+        <line x1="10" y1="80" x2="210" y2="80" stroke="#f0f7ec" stroke-width="2" stroke-dasharray="4 3"/>
+        <text x="110" y="93" text-anchor="middle" font-size="9" fill="#8fa9c4">net · left → right from the hitter's view</text></svg>`;
+      box.appendChild(svg);
+      note(`${lt} shots · winners + shots that forced an error`);
+    } else note('No landing zones tagged yet for ' + P[W] + '.');
+
+    // where errors went (both players)
+    sec('Where the errors went');
+    let anyErr = false;
+    [W, O].forEach(w => {
+      const errs = pts.filter(p => p.end_miss && M.lastHitter(p) === w);
+      if (!errs.length) return; anyErr = true;
+      ['net', 'long', 'wide'].forEach((m, i) => {
+        const e = errs.filter(p => p.end_miss === m);
+        const f = e.filter(p => p.end_detail === 'forced_error').length;
+        bar((i === 0 ? P[w] + ' · ' : '') + MISS_LABELS[m], [[e.length - f, ORG], [f, AMB]], `${e.length}  (${f}F · ${e.length - f}U)`, errs.length);
+      });
+    });
+    if (!anyErr) note('No error directions tagged yet.');
+
+    const foot = el('p', 'cvt-label', 'Shot speed and the bounce map arrive when TactIQ AI data is linked (Stage D).');
+    foot.style.cssText = 'text-align:center;margin:16px 0 0;color:#8fa9c4';
+    box.appendChild(foot);
+  }
+
+  window.CourtVisionTagger = { create, renderBreakdown, renderMatchesTab, renderAnalytics,
     exportCSV, exportJSON, shareCSV, matchToCSV, importJSON };
   // courtside instance (floating 🎾 button) — always on
   window.cvTagger = create({ source: 'live' });

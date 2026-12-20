@@ -419,6 +419,7 @@
         text: e ? HOW[e.how] || e.how : (p.ai_text || 'not sure'),
         serveNo: p.serve_no,
         zone: p.ai_zone || null,
+        shots: (p.shots != null) ? p.shots : null,   // v6: rally length from TactIQ AI
       };
     }
     function sendHint() {
