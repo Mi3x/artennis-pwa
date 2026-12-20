@@ -1,5 +1,5 @@
 /* TactIQ Studio service worker — app shell precache + cache-first runtime */
-const CACHE = "tactiq-studio-v14";  // v14 (Studio v6.0): team app — real Match analytics, LIVE/ANALYZE removed
+const CACHE = "tactiq-studio-v15";  // v15 (Studio v6.1): clay = unforced errors
 const SHELL = [
   "./",
   "./index.html",

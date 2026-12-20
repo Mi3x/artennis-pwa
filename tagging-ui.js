@@ -56,14 +56,14 @@
   .cvt-stat{display:flex;justify-content:space-between;font-size:12px;color:#cfdbe8;margin:8px 0 3px}
   .cvt-bar{background:#1a3550;border-radius:4px;height:10px}
   .cvt-fill{border-radius:4px;height:10px;background:#d9f64b;width:0%}
-  .cvt-fill.loss{background:#e8975a}
+  .cvt-fill.loss{background:#D2693C}
   .cvt-cards{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:10px}
   .cvt-card{background:#1a3550;border-radius:10px;padding:10px}
   .cvt-card b{font-size:20px;color:#d9f64b;display:block}
   .cvt-card span{font-size:11px;color:#9fb3c8}
   .cvt-card.hl{background:#d9f64b}.cvt-card.hl b{color:#0b1e33}.cvt-card.hl span{color:#1e3a52}
   .cvt-score{background:#1a3550;border-radius:12px;padding:10px 14px;margin-bottom:12px}
-  .cvt-ends{display:none;background:#e8975a;color:#0b1e33;border-radius:10px;padding:8px 12px;
+  .cvt-ends{display:none;background:#D2693C;color:#0b1e33;border-radius:10px;padding:8px 12px;
     font-size:13px;font-weight:600;margin-bottom:12px;text-align:center}
   .cvt-ends.show{display:block}
   .cvt-input{width:100%;box-sizing:border-box;background:#1a3550;border:1px solid #2a4a6b;color:#f0f7ec;
@@ -95,7 +95,7 @@
   .cvt-lands button:last-child{border-right:0}
   .cvt-lands button.sel{background:#d9f64b;color:#0b1e33}
   .cvt-net{border-top:2px dashed #f0f7ec;margin-top:5px;padding-top:2px;font-size:10px;color:#8fa9c4;text-align:center}
-  .cvt-err{color:#e8975a;font-size:12px;text-align:center;min-height:16px;margin:8px 0 0}
+  .cvt-err{color:#D2693C;font-size:12px;text-align:center;min-height:16px;margin:8px 0 0}
   .cvt-cell{position:relative;background:#1a3550;border:1px solid #2a4a6b;color:#f0f7ec;
     border-radius:10px;padding:12px 2px;font-size:12px;text-align:center;cursor:pointer;font-family:inherit}
   .cvt-cell[data-wing="fh"]{color:#d9f64b}
@@ -124,7 +124,7 @@
   .cvt-sbmain{margin-left:auto;background:#0b1e33;border:1.5px solid #d9f64b;border-radius:10px;
     padding:6px 16px;font-size:22px;font-weight:700;color:#d9f64b;letter-spacing:1px}
   .cvt-sbmain.hot{animation:cvtpulse 1.4s ease-in-out infinite}
-  .cvt-sbmain.tb{border-color:#e8975a;color:#e8975a}
+  .cvt-sbmain.tb{border-color:#D2693C;color:#D2693C}
   @keyframes cvtpulse{0%,100%{box-shadow:0 0 0 0 rgba(217,246,75,.5)}50%{box-shadow:0 0 0 7px rgba(217,246,75,0)}}
   .cvt-mlist{display:grid;gap:8px;margin-bottom:16px}
   .cvt-mitem{display:flex;align-items:center;gap:10px;background:#1a3550;border:1px solid #2a4a6b;
@@ -299,7 +299,7 @@
     if (s.shot_mix.length) {
       container.appendChild(el('p', 'cvt-q', 'Shot mix'));
       s.shot_mix.forEach(r => container.appendChild(el('div', 'cvt-stat',
-        `<span>${r.wing.toUpperCase()} ${M.SHOT_LABELS[r.shot] || r.shot}</span><span>${r.n} hit · <span style="color:${r.errors ? '#e8975a' : '#d9f64b'}">${r.errors} err</span> · ${r.in_play_pct}% in</span>`)));
+        `<span>${r.wing.toUpperCase()} ${M.SHOT_LABELS[r.shot] || r.shot}</span><span>${r.n} hit · <span style="color:${r.errors ? '#D2693C' : '#d9f64b'}">${r.errors} err</span> · ${r.in_play_pct}% in</span>`)));
     }
 
     // v5.2: split last-shot outcomes into winners / forced errors / unforced errors
@@ -309,7 +309,7 @@
       return t;
     };
     const fmtT = t => `<span><span style="color:#d9f64b">${t.w} winner${t.w === 1 ? '' : 's'}</span> · ` +
-      `<span style="color:#f2c14e">${t.f} forced err</span> · <span style="color:#e8975a">${t.u} unforced err</span></span>`;
+      `<span style="color:#f2c14e">${t.f} forced err</span> · <span style="color:#D2693C">${t.u} unforced err</span></span>`;
     if (s.shot_map.length) {
       container.appendChild(el('p', 'cvt-q', 'Shot selection & court position · ' + P.A + "'s last shots"));
       M.ZONES.forEach(z => {
@@ -349,7 +349,7 @@
         const mine = errPts.filter(p => M.lastHitter(p) === w);
         if (!mine.length) return;
         const c = { net: 0, long: 0, wide: 0 }; mine.forEach(p => { if (c[p.end_miss] != null) c[p.end_miss]++; });
-        container.appendChild(el('div', 'cvt-stat', `<span>${P[w]}</span><span style="color:#e8975a">Net ${c.net} · Long ${c.long} · Wide ${c.wide}</span>`));
+        container.appendChild(el('div', 'cvt-stat', `<span>${P[w]}</span><span style="color:#D2693C">Net ${c.net} · Long ${c.long} · Wide ${c.wide}</span>`));
       });
     }
     const pats = { A: {}, B: {} };
@@ -416,7 +416,7 @@
       <div class="cvt-head">
         <span class="cvt-label" data-r="title">Live tagging</span>
         <span>
-          <button class="cvt-x" data-r="undopoint" style="color:#e8975a">↩ undo point</button>
+          <button class="cvt-x" data-r="undopoint" style="color:#D2693C">↩ undo point</button>
           <button class="cvt-x" data-r="newmatch">＋ new match</button>
           <button class="cvt-x" data-r="viewstats">📊 stats</button>
           ${floating ? '<button class="cvt-x" data-r="close">✕ close</button>' : ''}
@@ -528,7 +528,7 @@
         END_COLS.forEach(([how, icon, label]) => {
           const pt = (how === 'winner')
             ? '<small style="display:block;font-size:9px;color:#d9f64b;margin-top:2px">get pt</small>'
-            : '<small style="display:block;font-size:9px;color:#e8975a;margin-top:2px">lost pt</small>';
+            : '<small style="display:block;font-size:9px;color:#D2693C;margin-top:2px">lost pt</small>';
           const isAi = aiHint && aiHint.who === who && aiHint.how === how;
           const b = el('button', 'cvt-endbtn' + (isAi ? ' ai' : ''),
             `<p>${icon}</p><span>${label}</span>${pt}${isAi ? '<span class="aitag">🤖 AI</span>' : ''}`);
@@ -655,7 +655,7 @@
 
       const sc = M.getScore(match);
       $('server').innerHTML = names()[sc.server] + ' serving:' +
-        (secondServe ? ' <span style="background:#e8975a;color:#0b1e33;border-radius:8px;padding:1px 8px;font-size:10px;font-weight:700">2nd SERVE</span>' : '');
+        (secondServe ? ' <span style="background:#D2693C;color:#0b1e33;border-radius:8px;padding:1px 8px;font-size:10px;font-weight:700">2nd SERVE</span>' : '');
       panel.querySelectorAll('.cvt-serve').forEach(b =>
         b.textContent = (secondServe ? '2nd in · ' : '1st in · ') + ({ t: 'T', body: 'Body', angle: 'Wide' }[b.dataset.pl] || b.dataset.pl));
       $('title').textContent = (source === 'video' ? 'Studio tagging · Point ' : 'Live tagging · Point ') + (match.points.length + 1);
@@ -679,7 +679,7 @@
         const who = aiHint.who ? names()[aiHint.who] : '';
         h.innerHTML = '🤖 <b style="color:#f0f7ec">AI suggests:</b> ' + (aiHint.text || '') +
           (who ? ' <span style="color:#8fa9c4">(' + who + ')</span>' : '') +
-          (aiHint.serveNo === 2 ? ' · <span style="color:#e8975a">1st serve was a fault</span>' : '');
+          (aiHint.serveNo === 2 ? ' · <span style="color:#D2693C">1st serve was a fault</span>' : '');
       }
       panel.querySelectorAll('.cvt-acebtn').forEach(b => b.classList.toggle('ai', !!aiHint && aiHint.how === 'ace'));
       $('sfault').classList.toggle('ai', !!aiHint && (aiHint.how === 'double_fault' || (aiHint.serveNo === 2 && !secondServe)));
@@ -829,7 +829,7 @@
     };
     tools.appendChild(imp); tools.appendChild(fileIn);
     const del = el('button', 'cvt-btn', '🗑 Delete selected');
-    del.style.color = '#e8975a';
+    del.style.color = '#D2693C';
     del.onclick = () => {
       const m = list.find(x => x.id === pickedId); if (!m) return;
       if (!confirm('Delete ' + m.players.A + ' vs ' + m.players.B + ' (' + m.points + ' points)? This cannot be undone.')) return;
@@ -920,7 +920,7 @@
         <span style="min-width:64px;text-align:right;color:#9fb3c8">${right}</span>`;
       box.appendChild(r);
     };
-    const LIME = '#d9f64b', AMB = '#f2c14e', ORG = '#e8975a';
+    const LIME = '#d9f64b', AMB = '#f2c14e', ORG = '#D2693C';
 
     // points won by rally length
     sec('Points won by rally length · ' + P[W]);

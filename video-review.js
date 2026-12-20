@@ -14,7 +14,7 @@
    ============================================================ */
 (function () {
   const MOUNT_ID = 'cv-review';
-  const LIME = '#d9f64b', WHITE = '#f0f7ec', ORANGE = '#e8975a';
+  const LIME = '#d9f64b', WHITE = '#f0f7ec', ORANGE = '#D2693C';
   const FPS = 30; // assumed frame rate for stepping
 
   function init() {
