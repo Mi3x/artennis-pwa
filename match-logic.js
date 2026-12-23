@@ -391,6 +391,23 @@ function pointCode(p, match) {
 }
 const pointCodeText = (p, match) => pointCode(p, match).map(x => x.t).join('  ');
 
+// ---- v6.3: clip window for a saved point (video review) -----------------
+// start = AI point start, else the previous point's save time; end = this point's save time.
+// 2 s of lead-in / lead-out, plus any per-point nudge (p.clip_adj = { s, e }).
+function clipWindow(match, i, pad = 2) {
+  const pts = match.points, p = pts[i];
+  if (!p) return null;
+  const end0 = p.video_time != null ? p.video_time : (p.ai_end_s != null ? p.ai_end_s : null);
+  if (end0 == null) return null;
+  let start0 = p.ai_start != null ? p.ai_start : (i > 0 && pts[i - 1].video_time != null ? pts[i - 1].video_time : end0 - 12);
+  if (start0 >= end0) start0 = end0 - 10;
+  if (end0 - start0 > 60) start0 = end0 - 60;          // long breaks between points without AI times
+  const adj = p.clip_adj || { s: 0, e: 0 };
+  const start = Math.max(0, start0 - pad + (adj.s || 0));
+  const end = Math.max(start + 1, end0 + pad + (adj.e || 0));
+  return { start: Math.round(start * 100) / 100, end: Math.round(end * 100) / 100 };
+}
+
 // ---- persistence ------------------------------------------------------
 const STORE_PREFIX = 'courtvision_match_';
 function saveMatch(match) {
@@ -424,7 +441,7 @@ function listMatches() {
 const CourtVisionMatch = {
   newMatch, recordServe, recordStroke, undoStroke, suggestWing, lastStroke,
   derivePointEnd, savePoint, undoLastPoint, toggleServer, getStats, getScore, lastHitter, pointSides,
-  saveMatch, loadMatch, listMatches, deleteMatch, pointCode, pointCodeText,
+  saveMatch, loadMatch, listMatches, deleteMatch, pointCode, pointCodeText, clipWindow,
   WIN_CAUSES, LOSS_CAUSE_MAP, ZONES, WINGS, SHOT_TYPES, SHOT_LABELS, LANDS, MISSES, DEPTHS, DEPTH_LABELS, ZONE_SHORT,
 };
 if (typeof window !== 'undefined') window.CourtVisionMatch = CourtVisionMatch;

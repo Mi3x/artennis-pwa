@@ -1,5 +1,5 @@
 /* TactIQ Studio service worker — app shell precache + cache-first runtime */
-const CACHE = "tactiq-studio-v16";  // v16 (Studio v6.2): point codes, court map, log
+const CACHE = "tactiq-studio-v17";  // v17 (Studio v6.3): point clips + playlist
 const SHELL = [
   "./",
   "./index.html",

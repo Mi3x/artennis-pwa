@@ -1,5 +1,6 @@
 /* ============================================================
-   TactIQ Studio (formerly CourtVision) — tagging-ui.js  (v4.4 · v6.2)
+   TactIQ Studio (formerly CourtVision) — tagging-ui.js  (v4.4 · v6.3)
+   v6.3: log search + ▶ clip per point + ▶ Play all playlist (needs opts.playClips from video review).
    v6.2: point code box on card 1 + card 2 (one line per point, coloured by hitter),
          card 2 court map (hit from 5 × 4, landed 3 × 4 — still two taps),
          ☰ log screen (every point on one line, filters, ▶ jump to video, copy as text),
@@ -186,6 +187,8 @@
   .cvt-lrow .cvt-code .t{font-size:12.5px}
   .cvt-play{width:28px;height:28px;flex:none;border-radius:50%;background:#d9f64b;color:#0b1e33;border:0;cursor:pointer;font-size:11px}
   .cvt-ai{font-size:10px;margin-left:6px}
+  .cvt-lrow.now{outline:2px solid #D2693C;background:#22344f}
+  .cvt-lrow.now .cvt-play{background:#D2693C;color:#fff}
   .cvt-ai.ok{color:#d9f64b}.cvt-ai.no{color:#D2693C}
   `;
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
@@ -824,6 +827,8 @@
         const lp = match.points[match.points.length - 1];
         if (aiHint.shots != null && lp.ai_shots == null) lp.ai_shots = aiHint.shots;
         if (aiHint.idx != null) { lp.ai_idx = aiHint.idx; lp.ai_end = { who: aiHint.who || null, how: aiHint.how || null }; }   // v6.2
+        if (aiHint.start != null) lp.ai_start = aiHint.start;   // v6.3: clip times from the AI point
+        if (aiHint.end != null) lp.ai_end_s = aiHint.end;
       }
       refreshAll(); M.saveMatch(match); show('live');
       if (match && match.points.length > savedCount && opts.onPointSaved) {
@@ -894,6 +899,8 @@
       const whoOk = !p.ai_end.who || p.ai_end.who === M.lastHitter(p);
       return howOk && whoOk;
     };
+    let logQuery = '', playingN = null;
+    const fmtDur = t => t >= 60 ? Math.floor(t / 60) + ' min ' + Math.round(t % 60) + ' s' : Math.round(t) + ' s';
     function renderLog() {
       const box = $('log'); box.innerHTML = '';
       const P = names(), pts = match.points;
@@ -903,6 +910,12 @@
       const isErr = p => ['forced_error', 'unforced_error', 'double_fault'].includes(p.end_detail) || p.serve === 'double_fault';
       const FIL = [['all', 'All', () => true], ['sa', P.A + ' serving', p => p.server === 'A'], ['sb', P.B + ' serving', p => p.server === 'B'],
         ['win', 'Winners #', isWin], ['err', 'Errors ? !', isErr], ['long', '9+ shots', p => p.ai_shots != null && p.ai_shots >= 9]];
+      // v6.3 search the code
+      const sIn = el('input', 'cvt-input');
+      sIn.placeholder = 'Search the code · e.g. fCross, @Net, →A, 2nd, ' + P.A + ' ?';
+      sIn.value = logQuery; sIn.style.cssText = 'margin:0 0 10px;border-color:#4aa3ff;font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:700';
+      sIn.oninput = () => { logQuery = sIn.value; renderList(); };
+      box.appendChild(sIn);
       const chips = el('div', 'cvt-chips');
       FIL.forEach(([k, l, fn]) => {
         const b = el('button', k === logFilter ? 'sel' : '', l + ' · ' + pts.filter(fn).length);
@@ -910,29 +923,63 @@
         chips.appendChild(b);
       });
       box.appendChild(chips);
-      const fn = (FIL.find(x => x[0] === logFilter) || FIL[0])[2];
-      const lines = [];
-      pts.forEach((p, i) => {
-        const sc = M.getScore({ points: pts.slice(0, i), firstServer: match.firstServer }).gameScore;
-        const code = M.pointCode(p, match);
-        const ok = aiMatch(p);
-        lines.push('#' + p.n + '  ' + P[p.server] + ' serving ' + sc + '  |  ' + code.map(x => x.t).join('  ') + '  |  won ' + P[p.winner]);
-        if (!fn(p)) return;
-        const r = el('div', 'cvt-lrow ' + (p.server === 'B' ? 'B' : 'A'));
-        r.innerHTML = `<div class="no">${p.n}</div><div class="m">
-          <div class="h"><span><b>${escH(P[p.server])} serving</b> · ${sc}</span><span>won ${escH(P[p.winner])}${
-            ok == null ? '' : `<span class="cvt-ai ${ok ? 'ok' : 'no'}">${ok ? '✓ AI' : '✗ AI'}</span>`}</span></div>
-          <div class="cvt-code"><div class="t">${codeHTML(code)}</div></div></div>`;
-        if (opts.seek && p.video_time != null) {
-          const b = el('button', 'cvt-play', '▶'); b.title = 'watch this point';
-          b.onclick = () => opts.seek(Math.max(0, p.video_time - 8));
-          r.appendChild(b);
-        }
-        box.appendChild(r);
-      });
+      const pa = el('button', 'cvt-save'); pa.style.cssText = 'display:flex;width:100%;margin:0 0 10px;justify-content:space-between;align-items:center';
+      if (opts.playClips) box.appendChild(pa);
+      const list = el('div'); box.appendChild(list);
+      const foot = el('div'); box.appendChild(foot);
+      const codeTxt = p => M.pointCodeText(p, match).toLowerCase();
+      function shown() {
+        const fn = (FIL.find(x => x[0] === logFilter) || FIL[0])[2];
+        const terms = logQuery.toLowerCase().split(/\s+/).filter(Boolean);
+        return pts.map((p, i) => ({ p, i })).filter(({ p }) => fn(p) && terms.every(t => codeTxt(p).includes(t)));
+      }
+      function clipItems(rows) {
+        return rows.map(({ p, i }) => {
+          const w = M.clipWindow(match, i);
+          return w ? { n: p.n, i, start: w.start, end: w.end, code: M.pointCodeText(p, match),
+            head: P[p.server] + ' serving · ' + M.getScore({ points: pts.slice(0, i), firstServer: match.firstServer }).gameScore } : null;
+        }).filter(Boolean);
+      }
+      const label = () => {
+        const f = (FIL.find(x => x[0] === logFilter) || FIL[0])[1];
+        return [logFilter === 'all' ? '' : f, logQuery.trim()].filter(Boolean).join(' · ') || 'All points';
+      };
+      function renderList() {
+        list.innerHTML = '';
+        const rows = shown(), items = clipItems(rows);
+        const total = items.reduce((a, c) => a + (c.end - c.start), 0);
+        pa.innerHTML = `<span>▶ Play all · ${items.length} clip${items.length === 1 ? '' : 's'}</span><small style="font-weight:600">${items.length ? '≈ ' + fmtDur(total) : 'no video times'}</small>`;
+        pa.disabled = !items.length; pa.style.opacity = items.length ? '1' : '.5';
+        pa.onclick = () => { if (items.length) opts.playClips(items, label()); };
+        if (!rows.length) list.appendChild(el('p', 'cvt-label', 'No points match.'));
+        rows.forEach(({ p, i }) => {
+          const sc = M.getScore({ points: pts.slice(0, i), firstServer: match.firstServer }).gameScore;
+          const ok = aiMatch(p), w = M.clipWindow(match, i);
+          const r = el('div', 'cvt-lrow ' + (p.server === 'B' ? 'B' : 'A') + (playingN === p.n ? ' now' : ''));
+          r.dataset.n = p.n;
+          r.innerHTML = `<div class="no">${p.n}</div><div class="m">
+            <div class="h"><span><b>${escH(P[p.server])} serving</b> · ${sc}</span><span>won ${escH(P[p.winner])}${
+              ok == null ? '' : `<span class="cvt-ai ${ok ? 'ok' : 'no'}">${ok ? '✓ AI' : '✗ AI'}</span>`}</span></div>
+            <div class="cvt-code"><div class="t">${codeHTML(M.pointCode(p, match))}</div></div></div>`;
+          if (opts.playClips && w) {
+            const c = el('div', ''); c.style.cssText = 'text-align:center';
+            const b = el('button', 'cvt-play', '▶'); b.title = 'play this point';
+            b.onclick = () => opts.playClips(clipItems([{ p, i }]), 'Point ' + p.n);
+            c.appendChild(b);
+            c.appendChild(el('div', '', `<span style="font-size:10px;color:#8fa9c4">${fmtDur(w.end - w.start)}</span>`));
+            r.appendChild(c);
+          }
+          list.appendChild(r);
+        });
+      }
+      renderList();
+      const lines = pts.map((p, i) => '#' + p.n + '  ' + P[p.server] + ' serving ' +
+        M.getScore({ points: pts.slice(0, i), firstServer: match.firstServer }).gameScore + '  |  ' + M.pointCodeText(p, match) + '  |  won ' + P[p.winner]);
       const tagged = pts.filter(p => aiMatch(p) != null), agree = tagged.filter(aiMatch).length;
-      if (tagged.length) box.appendChild(el('p', 'cvt-label',
+      if (tagged.length) foot.appendChild(el('p', 'cvt-label',
         `🤖 AI agreed with your tag on ${agree} of ${tagged.length} points (${Math.round(100 * agree / tagged.length)}%)`));
+      if (opts.playClips) foot.appendChild(el('p', 'cvt-label',
+        'Each clip = serve → end of point, plus 2 s either side · start from the TactIQ AI point times when loaded'));
       const bar = el('div', 'cvt-exp');
       const cp = el('button', 'cvt-btn', '📋 Copy log as text');
       cp.onclick = async () => {
@@ -943,7 +990,7 @@
         setTimeout(() => { cp.textContent = '📋 Copy log as text'; }, 1500);
       };
       bar.appendChild(cp);
-      box.appendChild(bar);
+      foot.appendChild(bar);
     }
     $('next').onclick = () => show('live');
 
@@ -975,6 +1022,11 @@
       setMatch(m) { match = m; savedCount = m ? m.points.length : 0; refreshAll(); show('live'); },
       setHint(h) { aiHint = h || null; if (match) { updateLive(); } },
       showLog() { if (match) { renderLog(); show('log'); } },
+      setPlaying(n) {                                   // v6.3: highlight the clip that is playing
+        playingN = n;
+        panel.querySelectorAll('.cvt-lrow').forEach(r => r.classList.toggle('now', String(r.dataset.n) === String(n)));
+        const r = panel.querySelector('.cvt-lrow.now'); if (r && r.scrollIntoView) r.scrollIntoView({ block: 'nearest' });
+      },
       startSetup() { $('title').textContent = 'Match setup'; buildSetup(); show('setup'); },
       refresh: refreshAll,
       getMatch: () => match,

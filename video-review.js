@@ -71,6 +71,20 @@
       border:1px solid #2a4a6b;border-radius:12px;padding:8px 10px}
     .cvr-aibar.show{display:flex}
     .cvr-aiinfo{flex:1;min-width:150px;font-size:12px;color:#cfdbe8;line-height:1.35}
+    /* v6.3 clip player */
+    .cvr-clip{position:absolute;left:10px;top:10px;right:10px;display:none;justify-content:space-between;gap:8px;pointer-events:none;z-index:5}
+    .cvr-clip.show{display:flex}
+    .cvr-clipbox{background:rgba(6,21,39,.86);border:1.5px solid #d9f64b;border-radius:10px;padding:7px 11px;font-size:12px;color:#f0f7ec;max-width:72%;pointer-events:auto}
+    .cvr-clipbox .k{font-size:10px;letter-spacing:1px;color:#8fa9c4}
+    .cvr-clipbox .c{font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:700;color:#d9f64b;margin-top:3px;font-size:12.5px}
+    .cvr-cliptools{display:flex;gap:5px;flex-wrap:wrap;align-items:flex-start;justify-content:flex-end;pointer-events:auto}
+    .cvr-cliptools button{background:rgba(6,21,39,.86);border:1px solid #3d5f80;color:#f0f7ec;border-radius:14px;padding:5px 9px;font-size:11.5px;cursor:pointer;font-family:inherit}
+    .cvr-cliptools button.on{background:#d9f64b;color:#0b1e33;border-color:#d9f64b;font-weight:700}
+    .cvr-marks{position:relative;height:12px;margin:6px 2px 0;background:#1a3550;border-radius:3px;display:none;cursor:pointer}
+    .cvr-marks.show{display:block}
+    .cvr-marks i{position:absolute;top:1px;height:10px;border-radius:2px;background:rgba(210,105,60,.7)}
+    .cvr-marks i.now{background:#D2693C;outline:2px solid #fff}
+    .cvr-marks b{position:absolute;top:-2px;width:2px;height:16px;background:#fff}
     .cvr-aiinfo b{color:#d9f64b}
     .cvr-sel{background:#1a3550;border:1px solid #2a4a6b;color:#f0f7ec;border-radius:8px;padding:5px 6px;font-size:12px;font-family:inherit}
     `;
@@ -110,6 +124,7 @@
                 <video id="cvr-video" playsinline></video>
                 <canvas id="cvr-canvas"></canvas>
                 <span class="cvr-time" id="cvr-time">00:00.00</span>
+                <div class="cvr-clip" id="cvr-clip"><div class="cvr-clipbox" id="cvr-clipbox"></div><div class="cvr-cliptools" id="cvr-cliptools"></div></div>
               </div>
               <div class="cvr-row">
                 <button class="cvr-btn cvr-pill" id="cvr-prev" title="previous frame">◀</button>
@@ -118,6 +133,7 @@
                 <button class="cvr-btn cvr-pill" id="cvr-speed">1×</button>
                 <input type="range" class="cvr-scrub" id="cvr-scrub" min="0" max="1000" value="0">
               </div>
+              <div class="cvr-marks" id="cvr-marks" title="clips in the playlist · tap one to play it"></div>
               <div class="cvr-aibar" id="cvr-aibar">
                 <button class="cvr-btn cvr-pill" id="cvr-aiprev" title="previous point">◀</button>
                 <span class="cvr-aiinfo" id="cvr-aiinfo">—</span>
@@ -397,6 +413,7 @@
           videoName: () => $('cvr-name').textContent,
           onPointSaved: () => { if (ai && aiIdx < ai.points.length - 1) gotoPoint(aiIdx + 1); },
           seek: t => { if (!video.src) return; video.pause(); video.currentTime = t; },   // v6.2: ▶ in the log
+          playClips: (items, label) => playClips(items, label),                           // v6.3: clips + playlist
         });
         if (ai) sendHint();
       } else if (tagging && tagger) {
@@ -404,6 +421,101 @@
       }
     }
     document.querySelectorAll('.cvr-mode').forEach(b => b.onclick = () => setMode(b.dataset.mode));
+
+    // ---- v6.3 clip player: one point, or a playlist back to back ----------------
+    let clips = null;   // { items, idx, label, loop, slow, gap }
+    const escT = t => String(t).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+    function playClips(items, label) {
+      if (!video.src) { alert('Load the match video first'); return; }
+      if (!items || !items.length) return;
+      clips = { items, idx: 0, label, loop: false, slow: false, gap: null };
+      startClip(0);
+    }
+    function startClip(i) {
+      if (!clips) return;
+      clips.idx = i; clips.gap = null;
+      const c = clips.items[i];
+      video.currentTime = c.start;
+      video.playbackRate = clips.slow ? 0.5 : speeds[speedIdx];
+      video.play();
+      paintClip(); paintMarks();
+      if (tagger && tagger.setPlaying) tagger.setPlaying(c.n);
+    }
+    function stopClips() {
+      if (!clips) return;
+      clips = null; video.pause(); video.playbackRate = speeds[speedIdx];
+      $('cvr-clip').classList.remove('show'); $('cvr-marks').classList.remove('show');
+      if (tagger && tagger.setPlaying) tagger.setPlaying(null);
+    }
+    function nextClip(step) {
+      if (!clips) return;
+      const j = clips.idx + step;
+      if (j < 0 || j >= clips.items.length) { stopClips(); return; }
+      startClip(j);
+    }
+    function nudge(which, sec) {               // save a per-point nudge so the clip stays fixed next time
+      const m = tagger && tagger.getMatch ? tagger.getMatch() : null, c = clips && clips.items[clips.idx];
+      if (!m || !c || !m.points[c.i]) return;
+      const p = m.points[c.i];
+      p.clip_adj = p.clip_adj || { s: 0, e: 0 };
+      p.clip_adj[which] += sec;
+      if (window.CourtVisionMatch) {
+        window.CourtVisionMatch.saveMatch(m);
+        const w = window.CourtVisionMatch.clipWindow(m, c.i);
+        if (w) { c.start = w.start; c.end = w.end; }
+      }
+      startClip(clips.idx);
+    }
+    function paintClip() {
+      if (!clips) return;
+      const c = clips.items[clips.idx], N = clips.items.length;
+      $('cvr-clip').classList.add('show');
+      $('cvr-clipbox').innerHTML = `<div class="k">CLIP ${clips.idx + 1} / ${N} · ${escT(clips.label || '').toUpperCase()}</div>
+        <b style="color:#d9f64b">Point ${c.n}</b> · ${escT(c.head || '')}
+        <div class="c">${escT(c.code || '')}</div>` +
+        (clips.gap != null ? `<div class="k" style="margin-top:4px;color:#f0f7ec">next clip in ${clips.gap} s</div>` : '');
+      const t = $('cvr-cliptools'); t.innerHTML = '';
+      const b = (txt, fn, on) => { const x = document.createElement('button'); x.textContent = txt; if (on) x.className = 'on'; x.onclick = fn; t.appendChild(x); };
+      if (N > 1) { b('⏮ clip', () => nextClip(-1)); b('clip ⏭', () => nextClip(1)); }
+      b('⟲ loop', () => { clips.loop = !clips.loop; paintClip(); }, clips.loop);
+      b('½× slow', () => { clips.slow = !clips.slow; video.playbackRate = clips.slow ? 0.5 : speeds[speedIdx]; paintClip(); }, clips.slow);
+      b('start −2 s', () => nudge('s', -2)); b('end +2 s', () => nudge('e', 2));
+      b('✕ stop', stopClips);
+    }
+    function paintMarks() {
+      const box = $('cvr-marks');
+      if (!clips || !video.duration || clips.items.length < 2) { box.classList.remove('show'); return; }
+      box.classList.add('show');
+      const D = video.duration;
+      box.innerHTML = clips.items.map((c, k) =>
+        `<i data-k="${k}" class="${k === clips.idx ? 'now' : ''}" style="left:${(100 * c.start / D).toFixed(2)}%;width:${Math.max(0.6, 100 * (c.end - c.start) / D).toFixed(2)}%"></i>`).join('') +
+        `<b style="left:${(100 * video.currentTime / D).toFixed(2)}%"></b>`;
+    }
+    $('cvr-marks').onclick = e => { const k = e.target.dataset && e.target.dataset.k; if (k != null && clips) startClip(+k); };
+    // stop at the end of each clip — checked every 50 ms (works in background tabs too)
+    function watch() {
+      if (clips && !video.paused && clips.gap == null) {
+        const c = clips.items[clips.idx];
+        if (video.currentTime >= c.end) {
+          if (clips.loop) { video.currentTime = c.start; }
+          else if (clips.idx < clips.items.length - 1) {
+            video.pause(); clips.gap = 2; paintClip();
+            const tick = () => {
+              if (!clips || clips.gap == null) return;
+              clips.gap -= 1;
+              if (clips.gap <= 0) startClip(clips.idx + 1); else { paintClip(); setTimeout(tick, 1000); }
+            };
+            setTimeout(tick, 1000);
+          } else { video.pause(); clips.gap = null; paintClip(); }
+        }
+        const m = $('cvr-marks').querySelector('b');
+        if (m && video.duration) m.style.left = (100 * video.currentTime / video.duration).toFixed(2) + '%';
+      }
+    }
+    setInterval(watch, 50);
+    video.addEventListener('timeupdate', watch);
+    // any manual seek on the scrub bar ends the playlist
+    $('cvr-scrub').addEventListener('input', () => stopClips());
 
     // ---- TactIQ AI point list -------------------------------------------
     let ai = null, aiIdx = 0;
@@ -422,6 +534,8 @@
         zone: p.ai_zone || null,
         shots: (p.shots != null) ? p.shots : null,   // v6: rally length from TactIQ AI
         idx: aiIdx,                                   // v6.2: which AI point this tag answers
+        start: p.start_s != null ? p.start_s : null,  // v6.3: clip start / end from the AI
+        end: p.end_s != null ? p.end_s : null,
       };
     }
     function sendHint() {
