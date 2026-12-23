@@ -194,7 +194,7 @@
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 
   const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
-  const cellsHTML = wing => M.SHOT_TYPES.map(sh =>
+  const cellsHTML = wing => (M.WING_SHOTS ? M.WING_SHOTS[wing] : M.SHOT_TYPES).map(sh =>
     `<button class="cvt-cell" data-wing="${wing}" data-shot="${sh}">${M.SHOT_LABELS[sh]}<span class="n" data-n="${wing}-${sh}">0</span></button>`).join('');
   const detailCellsHTML = wing => M.SHOT_TYPES.map(sh =>
     `<button class="cvt-cell cvt-dcell" data-wing="${wing}" data-shot="${sh}">${M.SHOT_LABELS[sh]}</button>`).join('');
@@ -679,7 +679,10 @@
         grid.appendChild(b);
       });
       function paintGrid() {
+        const ok = st.wing && M.WING_SHOTS ? M.WING_SHOTS[st.wing] : M.SHOT_TYPES;
+        if (st.shot && !ok.includes(st.shot)) st.shot = null;        // e.g. In-in is forehand only
         [...grid.children].forEach(b => {
+          b.style.display = ok.includes(b.dataset.shot) ? '' : 'none';
           b.classList.toggle('sel', b.dataset.shot === st.shot);
           b.dataset.wing = st.wing || '';
           b.style.opacity = st.wing ? '1' : '.45';

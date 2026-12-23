@@ -29,10 +29,12 @@ const DEPTH_LABELS = { deep: 'Deep', mid: 'Mid', net: 'Net' };
 const ZONE_SHORT = { net_play: 'Net', middle_court: 'Mid', ahead_baseline: 'Ahead', behind_baseline: 'Behind', deep: 'Deep' };
 const MISSES = ['net', 'long', 'wide'];       // v5: where an error went
 const WINGS = ['fh', 'bh'];
-const SHOT_TYPES = ['drive', 'cross', 'dtl', 'angle', 'deep', 'slice', 'volley', 'drop', 'lob', 'smash'];
+const SHOT_TYPES = ['drive', 'cross', 'dtl', 'angle', 'deep', 'slice', 'volley', 'drop', 'lob', 'smash', 'io', 'ii'];
+// v6.3.1: inside-out for FH and BH, inside-in for FH only
+const WING_SHOTS = { fh: SHOT_TYPES, bh: SHOT_TYPES.filter(x => x !== 'ii') };
 const SHOT_LABELS = {
   drive: 'Drive', cross: 'Cross', angle: 'Angle', dtl: 'D.line', volley: 'Volley',
-  slice: 'Slice', smash: 'Smash', drop: 'Drop', lob: 'Lob', deep: 'Deep',
+  slice: 'Slice', smash: 'Smash', drop: 'Drop', lob: 'Lob', deep: 'Deep', io: 'In-out', ii: 'In-in',
   cross_court: 'Cross', down_the_line: 'D.line', drop_shot: 'Drop', // legacy
 };
 
@@ -442,7 +444,7 @@ const CourtVisionMatch = {
   newMatch, recordServe, recordStroke, undoStroke, suggestWing, lastStroke,
   derivePointEnd, savePoint, undoLastPoint, toggleServer, getStats, getScore, lastHitter, pointSides,
   saveMatch, loadMatch, listMatches, deleteMatch, pointCode, pointCodeText, clipWindow,
-  WIN_CAUSES, LOSS_CAUSE_MAP, ZONES, WINGS, SHOT_TYPES, SHOT_LABELS, LANDS, MISSES, DEPTHS, DEPTH_LABELS, ZONE_SHORT,
+  WIN_CAUSES, LOSS_CAUSE_MAP, ZONES, WINGS, SHOT_TYPES, WING_SHOTS, SHOT_LABELS, LANDS, MISSES, DEPTHS, DEPTH_LABELS, ZONE_SHORT,
 };
 if (typeof window !== 'undefined') window.CourtVisionMatch = CourtVisionMatch;
 if (typeof module !== 'undefined') module.exports = CourtVisionMatch;
