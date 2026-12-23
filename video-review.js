@@ -396,6 +396,7 @@
           getVideoTime: () => (video.src ? video.currentTime : null),
           videoName: () => $('cvr-name').textContent,
           onPointSaved: () => { if (ai && aiIdx < ai.points.length - 1) gotoPoint(aiIdx + 1); },
+          seek: t => { if (!video.src) return; video.pause(); video.currentTime = t; },   // v6.2: ▶ in the log
         });
         if (ai) sendHint();
       } else if (tagging && tagger) {
@@ -420,10 +421,30 @@
         serveNo: p.serve_no,
         zone: p.ai_zone || null,
         shots: (p.shots != null) ? p.shots : null,   // v6: rally length from TactIQ AI
+        idx: aiIdx,                                   // v6.2: which AI point this tag answers
       };
     }
     function sendHint() {
       if (tagger && tagger.setHint) tagger.setHint(ai ? hintFor(ai.points[aiIdx]) : null);
+    }
+    // v6.2: show what you tagged for this AI point, and whether the AI agreed
+    function yourTag() {
+      const m = tagger && tagger.getMatch ? tagger.getMatch() : null;
+      if (!m || !window.CourtVisionMatch) return '';
+      const M = window.CourtVisionMatch;
+      const mine = m.points.filter(q => q.ai_idx != null);
+      const how = q => q.end_detail === 'double_fault' || q.serve === 'double_fault' ? 'double_fault'
+        : q.win_cause === 'serve' ? 'ace'
+        : ({ winner: 'winner', forced_error: 'forced', unforced_error: 'unforced' }[q.end_detail] || null);
+      const agree = q => q.ai_end && q.ai_end.how ? (q.ai_end.how === how(q) && (!q.ai_end.who || q.ai_end.who === M.lastHitter(q))) : null;
+      const q = mine.filter(x => x.ai_idx === aiIdx).pop();
+      const judged = mine.filter(x => agree(x) != null), ok = judged.filter(agree).length;
+      const tally = judged.length ? ` <span style="color:#8fa9c4">· AI right ${ok}/${judged.length} (${Math.round(100 * ok / judged.length)}%)</span>` : '';
+      if (!q) return tally ? '<br>' + tally.replace(' · ', '') : '';
+      const a = agree(q);
+      const esc = t => String(t).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+      return `<br>✍️ You: <span style="font-family:ui-monospace,Menlo,Consolas,monospace;color:#f0f7ec">${esc(M.pointCodeText(q, m))}</span>` +
+        (a == null ? '' : a ? ' <b style="color:#d9f64b">✓ matches AI</b>' : ' <b style="color:#D2693C">✗ AI differs</b>') + tally;
     }
     function gotoPoint(i) {
       if (!ai || !ai.points.length) return;
@@ -435,7 +456,7 @@
       $('cvr-aiinfo').innerHTML = `Point <b>${aiIdx + 1}/${ai.points.length}</b> · ${mmss(p.start_s)}–${mmss(p.end_s)} · ` +
         `${srv}${p.serve_no === 2 ? ' (2nd serve)' : ''} · ${p.shots} shot${p.shots === 1 ? '' : 's'}<br>` +
         `🤖 AI: <b>${p.ai_end ? HOW[p.ai_end.how] : (p.ai_text || 'not sure')}</b>` +
-        (p.ai_end && p.ai_end.who ? ` by ${sideToAB(p.ai_end.who)}` : '') + ' — you decide';
+        (p.ai_end && p.ai_end.who ? ` by ${sideToAB(p.ai_end.who)}` : '') + ' — you decide' + yourTag();
       sendHint();
     }
     $('cvr-ai').onclick = () => $('cvr-aifile').click();

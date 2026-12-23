@@ -1,5 +1,5 @@
 /* ============================================================
-   TactIQ Studio (formerly CourtVision) — match-logic.js  (v4)
+   TactIQ Studio (formerly CourtVision) — match-logic.js  (v4 · v6.2 point codes + court-map lanes)
    New in v4:
    - endPoint(match, who, how): one-tap point ending.
      who: 'A'|'B' (whose racquet ended the rally)
@@ -24,6 +24,9 @@ const LOSS_CAUSE_MAP = {
 };
 const ZONES = ['net_play', 'middle_court', 'ahead_baseline', 'behind_baseline', 'deep'];
 const LANDS = ['A', 'B', 'C', 'D'];          // v5: where the ball landed, left→right from the hitter's view
+const DEPTHS = ['deep', 'mid', 'net'];        // v6.2: landing rows on the other side (deep = near their baseline)
+const DEPTH_LABELS = { deep: 'Deep', mid: 'Mid', net: 'Net' };
+const ZONE_SHORT = { net_play: 'Net', middle_court: 'Mid', ahead_baseline: 'Ahead', behind_baseline: 'Behind', deep: 'Deep' };
 const MISSES = ['net', 'long', 'wide'];       // v5: where an error went
 const WINGS = ['fh', 'bh'];
 const SHOT_TYPES = ['drive', 'cross', 'dtl', 'angle', 'deep', 'slice', 'volley', 'drop', 'lob', 'smash'];
@@ -135,12 +138,14 @@ function savePoint(match, { winner, winCause, endDetail = null, shotDetail = nul
     shots_in_rally: cur.strokes.length || null,
     video_time: (videoTime != null) ? Math.round(videoTime * 100) / 100 : null,
     zone: shotDetail?.zone ?? null,
+    zone_lane: shotDetail?.zoneLane ?? null,   // v6.2: hit-from lane A–D (5 × 4 map)
     wing: shotDetail?.wing ?? null,
     shot_type: shotDetail?.shotType ?? null,
     // v5: last shot extras + the shot that forced the error
     end_land: shotDetail?.land ?? null,        // winner: A–D
+    land_depth: shotDetail?.landDepth ?? null, // v6.2: winner landed deep | mid | net (3 × 4 map)
     end_miss: shotDetail?.miss ?? null,        // error: net | long | wide
-    forcing: shotDetail?.forcing ?? null,      // forced error: { wing, shot_type, zone, land }
+    forcing: shotDetail?.forcing ?? null,      // forced error: { wing, shot_type, zone, lane, land, depth }
     ts: new Date().toISOString(),
   };
   match.points.push(record);
@@ -345,6 +350,47 @@ function getStats(match) {
   };
 }
 
+// ---- v6.2: point code (one line per point, chess-style) ----------------
+// Tokens carry who hit them so the UI can colour them. Rally taps (card 1) are
+// your player's (A) strokes only. Card 2's last shot replaces A's last rally tap.
+const SERVE_L = { t: 'T', body: 'Body', angle: 'Wide' };
+const wingShot = (wing, shot) =>
+  (wing ? (wing === 'fh' ? 'f' : 'b') : '') + (shot ? (SHOT_LABELS[shot] || shot) : (wing ? (wing === 'fh' ? 'FH' : 'BH') : ''));
+const fromTxt = (zone, lane) => zone ? '@' + (ZONE_SHORT[zone] || zone) + (lane ? '·' + lane : '') : (lane ? '@' + lane : '');
+const landTxt = (land, depth) => land ? '→' + land + (depth ? '·' + (DEPTH_LABELS[depth] || depth) : '') : '';
+
+function pointCode(p, match) {
+  const P = (match && match.players) || { A: 'A', B: 'B' };
+  const out = [];
+  const tok = (t, who, kind) => { if (t) out.push({ t, who, kind }); };
+  const srv = p.server;
+  if (p.serve === 'double_fault' || p.end_detail === 'double_fault') {
+    tok(P[srv] + ' DF', srv, 'err'); return out;
+  }
+  const pl = p.serve_placement ? SERVE_L[p.serve_placement] || p.serve_placement : '';
+  if (p.win_cause === 'serve') { tok('Ace' + (pl ? '·' + pl : ''), srv, 'end'); return out; }
+  if (p.serve === 'first_in' || p.serve === 'second_in') tok((p.serve === 'first_in' ? '1st' : '2nd') + (pl ? '·' + pl : ''), srv, 'serve');
+  else if (p.serveFaults) tok('Fault', srv, 'fault');
+  const ender = p.end_detail ? lastHitter(p) : null;
+  let strokes = (p.strokes || []).map(normStroke);
+  const aLastInCard2 = (ender === 'A' && p.wing) ||
+    (p.end_detail === 'forced_error' && p.winner === 'A' && p.forcing && p.forcing.wing);   // A's forcing shot
+  if (aLastInCard2 && strokes.length) strokes = strokes.slice(0, -1);   // card 2 confirms/replaces A's last tap
+  strokes.forEach(st => tok(wingShot(st.wing, st.shot), 'A', 'rally'));
+  if (!(p.strokes || []).length && p.ai_shots != null && p.end_detail) tok('··' + p.ai_shots + ' shots··', null, 'gap');   // quick tag: serve → card 2
+  if (!p.end_detail) return out;
+  if (p.end_detail === 'forced_error' && p.forcing) {
+    const f = p.forcing;
+    tok([wingShot(f.wing, f.shot_type), fromTxt(f.zone, f.lane), landTxt(f.land, f.depth)].filter(Boolean).join(' '), p.winner, 'force');
+  }
+  const sym = { winner: '#', forced_error: '!', unforced_error: '?' }[p.end_detail] || '';
+  const miss = p.end_miss ? p.end_miss.charAt(0).toUpperCase() + p.end_miss.slice(1) : '';
+  tok([P[ender], sym, wingShot(p.wing, p.shot_type), fromTxt(p.zone, p.zone_lane), landTxt(p.end_land, p.land_depth), miss]
+    .filter(Boolean).join(' '), ender, p.end_detail === 'winner' ? 'end' : 'err');
+  return out;
+}
+const pointCodeText = (p, match) => pointCode(p, match).map(x => x.t).join('  ');
+
 // ---- persistence ------------------------------------------------------
 const STORE_PREFIX = 'courtvision_match_';
 function saveMatch(match) {
@@ -378,8 +424,8 @@ function listMatches() {
 const CourtVisionMatch = {
   newMatch, recordServe, recordStroke, undoStroke, suggestWing, lastStroke,
   derivePointEnd, savePoint, undoLastPoint, toggleServer, getStats, getScore, lastHitter, pointSides,
-  saveMatch, loadMatch, listMatches, deleteMatch,
-  WIN_CAUSES, LOSS_CAUSE_MAP, ZONES, WINGS, SHOT_TYPES, SHOT_LABELS, LANDS, MISSES,
+  saveMatch, loadMatch, listMatches, deleteMatch, pointCode, pointCodeText,
+  WIN_CAUSES, LOSS_CAUSE_MAP, ZONES, WINGS, SHOT_TYPES, SHOT_LABELS, LANDS, MISSES, DEPTHS, DEPTH_LABELS, ZONE_SHORT,
 };
 if (typeof window !== 'undefined') window.CourtVisionMatch = CourtVisionMatch;
 if (typeof module !== 'undefined') module.exports = CourtVisionMatch;

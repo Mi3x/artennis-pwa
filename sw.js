@@ -1,5 +1,5 @@
 /* TactIQ Studio service worker — app shell precache + cache-first runtime */
-const CACHE = "tactiq-studio-v15";  // v15 (Studio v6.1): clay = unforced errors
+const CACHE = "tactiq-studio-v16";  // v16 (Studio v6.2): point codes, court map, log
 const SHELL = [
   "./",
   "./index.html",
