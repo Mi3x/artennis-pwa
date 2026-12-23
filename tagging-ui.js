@@ -898,7 +898,8 @@
       : ({ winner: 'winner', forced_error: 'forced', unforced_error: 'unforced' }[p.end_detail] || null);
     const aiMatch = p => {
       if (!p.ai_end || !p.ai_end.how) return null;
-      const howOk = p.ai_end.how === tagHow(p);
+      const grp = h => (h === 'forced' || h === 'unforced') ? 'error' : h;   // the AI can't tell forced from unforced
+      const howOk = grp(p.ai_end.how) === grp(tagHow(p));
       const whoOk = !p.ai_end.who || p.ai_end.who === M.lastHitter(p);
       return howOk && whoOk;
     };
@@ -1025,6 +1026,10 @@
       setMatch(m) { match = m; savedCount = m ? m.points.length : 0; refreshAll(); show('live'); },
       setHint(h) { aiHint = h || null; if (match) { updateLive(); } },
       showLog() { if (match) { renderLog(); show('log'); } },
+      refreshLog() {                                    // v6.3.3: redraw the log if it is open
+        const sec = panel.querySelector('[data-s="log"]');
+        if (match && sec && sec.classList.contains('show')) renderLog();
+      },
       setPlaying(n) {                                   // v6.3: highlight the clip that is playing
         playingN = n;
         panel.querySelectorAll('.cvt-lrow').forEach(r => r.classList.toggle('now', String(r.dataset.n) === String(n)));

@@ -379,7 +379,7 @@ function pointCode(p, match) {
     (p.end_detail === 'forced_error' && p.winner === 'A' && p.forcing && p.forcing.wing);   // A's forcing shot
   if (aLastInCard2 && strokes.length) strokes = strokes.slice(0, -1);   // card 2 confirms/replaces A's last tap
   strokes.forEach(st => tok(wingShot(st.wing, st.shot), 'A', 'rally'));
-  if (!(p.strokes || []).length && p.ai_shots != null && p.end_detail) tok('··' + p.ai_shots + ' shots··', null, 'gap');   // quick tag: serve → card 2
+  if (!(p.strokes || []).length && p.ai_shots != null && p.end_detail) tok('··' + p.ai_shots + (p.ai_shots === 1 ? ' shot··' : ' shots··'), null, 'gap');   // quick tag: serve → card 2
   if (!p.end_detail) return out;
   if (p.end_detail === 'forced_error' && p.forcing) {
     const f = p.forcing;

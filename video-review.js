@@ -453,17 +453,24 @@
       if (j < 0 || j >= clips.items.length) { stopClips(); return; }
       startClip(j);
     }
+    const adjOf = () => {                      // the saved nudge of the clip that is playing
+      const m = tagger && tagger.getMatch ? tagger.getMatch() : null, c = clips && clips.items[clips.idx];
+      const p = m && c ? m.points[c.i] : null;
+      return p && p.clip_adj ? p.clip_adj : { s: 0, e: 0 };
+    };
     function nudge(which, sec) {               // save a per-point nudge so the clip stays fixed next time
       const m = tagger && tagger.getMatch ? tagger.getMatch() : null, c = clips && clips.items[clips.idx];
       if (!m || !c || !m.points[c.i]) return;
       const p = m.points[c.i];
       p.clip_adj = p.clip_adj || { s: 0, e: 0 };
-      p.clip_adj[which] += sec;
+      if (which === 'reset') p.clip_adj = { s: 0, e: 0 };
+      else p.clip_adj[which] += sec;
       if (window.CourtVisionMatch) {
         window.CourtVisionMatch.saveMatch(m);
         const w = window.CourtVisionMatch.clipWindow(m, c.i);
         if (w) { c.start = w.start; c.end = w.end; }
       }
+      if (tagger && tagger.refreshLog) tagger.refreshLog();   // clip length in the log updates at once
       startClip(clips.idx);
     }
     function paintClip() {
@@ -479,7 +486,11 @@
       if (N > 1) { b('⏮ clip', () => nextClip(-1)); b('clip ⏭', () => nextClip(1)); }
       b('⟲ loop', () => { clips.loop = !clips.loop; paintClip(); }, clips.loop);
       b('½× slow', () => { clips.slow = !clips.slow; video.playbackRate = clips.slow ? 0.5 : speeds[speedIdx]; paintClip(); }, clips.slow);
-      b('start −2 s', () => nudge('s', -2)); b('end +2 s', () => nudge('e', 2));
+      // v6.3.3: show the total nudge saved for this point; green when the clip has been adjusted
+      const a = adjOf();
+      b(a.s ? `start −${-a.s} s` : 'start −2 s', () => nudge('s', -2), !!a.s);
+      b(a.e ? `end +${a.e} s` : 'end +2 s', () => nudge('e', 2), !!a.e);
+      if (a.s || a.e) b('↺ reset', () => nudge('reset'));
       b('✕ stop', stopClips);
     }
     function paintMarks() {
@@ -550,7 +561,8 @@
       const how = q => q.end_detail === 'double_fault' || q.serve === 'double_fault' ? 'double_fault'
         : q.win_cause === 'serve' ? 'ace'
         : ({ winner: 'winner', forced_error: 'forced', unforced_error: 'unforced' }[q.end_detail] || null);
-      const agree = q => q.ai_end && q.ai_end.how ? (q.ai_end.how === how(q) && (!q.ai_end.who || q.ai_end.who === M.lastHitter(q))) : null;
+      const grp = h => (h === 'forced' || h === 'unforced') ? 'error' : h;   // the AI can't tell forced from unforced
+      const agree = q => q.ai_end && q.ai_end.how ? (grp(q.ai_end.how) === grp(how(q)) && (!q.ai_end.who || q.ai_end.who === M.lastHitter(q))) : null;
       const q = mine.filter(x => x.ai_idx === aiIdx).pop();
       const judged = mine.filter(x => agree(x) != null), ok = judged.filter(agree).length;
       const tally = judged.length ? ` <span style="color:#8fa9c4">· AI right ${ok}/${judged.length} (${Math.round(100 * ok / judged.length)}%)</span>` : '';
