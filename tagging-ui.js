@@ -218,7 +218,8 @@
       'serve', 'serve_placement', 'shots_in_rally', 'rally_shots',
       'final_wing', 'final_shot', 'zone', 'hit_lane', 'last_hitter', 'error_went', 'landed', 'land_depth',
       'forcing_wing', 'forcing_shot', 'forcing_from', 'forcing_lane', 'forcing_landed', 'forcing_depth', 'video_time',
-      'ai_shots', 'point_code'];
+      'ai_shots', 'point_code',
+      'winner_ab', 'server_ab', 'last_hitter_ab', 'ai_point', 'video_time_s'];   // v6.3.4: for the TactIQ AI report
     const rows = match.points.map(p => {
       const strokes = (p.strokes || []).map(x => {
         const w = (x && x.wing) ? x.wing : (typeof x === 'string' ? x : '');
@@ -231,7 +232,9 @@
         p.forcing ? (p.forcing.wing || '') : '', p.forcing ? SL(p.forcing.shot_type) : '',
         p.forcing ? (p.forcing.zone || '') : '', p.forcing ? (p.forcing.lane || '') : '',
         p.forcing ? (p.forcing.land || '') : '', p.forcing ? (p.forcing.depth || '') : '', fmtTime(p.video_time),
-        p.ai_shots != null ? p.ai_shots : '', M.pointCodeText(p, match)];
+        p.ai_shots != null ? p.ai_shots : '', M.pointCodeText(p, match),
+        p.winner || '', p.server || '', M.lastHitter(p) || '', p.ai_idx != null ? p.ai_idx + 1 : '',
+        p.video_time != null ? p.video_time.toFixed(2) : ''];
     });
     const esc = v => {
       const t = String(v == null ? '' : v);
@@ -644,7 +647,11 @@
         if (who === 'A') shotL = { wing: last.wing, shot: last.shot || null };
         else if (how === 'forced' && d.winner === 'A') shotF = { wing: last.wing, shot: last.shot || null };
       }
-      if (aiHint && aiHint.zone) shotL.zone = aiHint.zone;
+      // AI hit-from suggestion (v6.4: zone + lane A–D) — only when the AI saw the same player end the point
+      if (aiHint && aiHint.zone && (!aiHint.who || aiHint.who === who)) {
+        shotL.zone = aiHint.zone;
+        if (aiHint.lane) shotL.lane = aiHint.lane;
+      }
       openShotCard(); show('shot');
     }
 

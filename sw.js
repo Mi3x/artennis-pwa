@@ -1,5 +1,5 @@
 /* TactIQ Studio service worker — app shell precache + cache-first runtime */
-const CACHE = "tactiq-studio-v20";  // v20 (Studio v6.3.3): clip nudge shows total + reset (includes 6.3.2)
+const CACHE = "tactiq-studio-v22";  // v22 (Studio v6.4): AI pre-selects hit-from zone + lane on the court map
 const SHELL = [
   "./",
   "./index.html",

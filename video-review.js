@@ -543,6 +543,7 @@
         text: e ? HOW[e.how] || e.how : (p.ai_text || 'not sure'),
         serveNo: p.serve_no,
         zone: p.ai_zone || null,
+        lane: p.ai_lane || null,                      // v6.4: hit-from lane A–D from the AI
         shots: (p.shots != null) ? p.shots : null,   // v6: rally length from TactIQ AI
         idx: aiIdx,                                   // v6.2: which AI point this tag answers
         start: p.start_s != null ? p.start_s : null,  // v6.3: clip start / end from the AI
