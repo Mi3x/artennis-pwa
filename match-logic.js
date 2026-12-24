@@ -264,6 +264,37 @@ function reflowPoints(match, from = 0) {
   match.server = getScore(match).server;
 }
 
+// v6.6: which end of the court player A is on for every point ('near' | 'far' = near / far from the camera).
+// start = A's end at the first point. Players change ends after odd games of a set (1, 3, 5 …),
+// after a set with an odd number of games, and every 6 points of a tie-break.
+function aSides(match, start) {
+  start = start || match.aStart || 'near';
+  const flip = x => (x === 'near' ? 'far' : 'near');
+  const out = [];
+  let side = start, games = { A: 0, B: 0 }, gp = { A: 0, B: 0 }, tb = false;
+  for (const p of match.points) {
+    out.push(side);
+    gp[p.winner] += 1;
+    const a = gp.A, b = gp.B;
+    if (tb) {
+      if ((a >= 7 || b >= 7) && Math.abs(a - b) >= 2) {           // tie-break over: set ends 7-6 (13 games, odd)
+        side = flip(side); games = { A: 0, B: 0 }; gp = { A: 0, B: 0 }; tb = false;
+      } else if ((a + b) % 6 === 0) side = flip(side);
+      continue;
+    }
+    if ((a >= 4 || b >= 4) && Math.abs(a - b) >= 2) {
+      const w = a > b ? 'A' : 'B';
+      games[w] += 1; gp = { A: 0, B: 0 };
+      if ((games.A + games.B) % 2 === 1) side = flip(side);        // odd game total (also when a set ends odd)
+      const gw = games[w], gl = games[w === 'A' ? 'B' : 'A'];
+      if ((gw >= 6 && gw - gl >= 2) || gw === 7) games = { A: 0, B: 0 };
+      tb = (games.A === 6 && games.B === 6);
+    }
+  }
+  out.push(side);                                                   // the point being tagged now
+  return out;
+}
+
 // ---- stats -----------------------------------------------------------
 function getStats(match) {
   const pts = match.points;
@@ -453,7 +484,7 @@ function listMatches() {
 
 const CourtVisionMatch = {
   newMatch, recordServe, recordStroke, undoStroke, suggestWing, lastStroke,
-  derivePointEnd, savePoint, undoLastPoint, toggleServer, getStats, getScore, lastHitter, pointSides, reflowPoints, normStroke,
+  derivePointEnd, savePoint, undoLastPoint, toggleServer, getStats, getScore, lastHitter, pointSides, reflowPoints, normStroke, aSides,
   saveMatch, loadMatch, listMatches, deleteMatch, pointCode, pointCodeText, clipWindow,
   WIN_CAUSES, LOSS_CAUSE_MAP, ZONES, WINGS, SHOT_TYPES, WING_SHOTS, SHOT_LABELS, LANDS, MISSES, DEPTHS, DEPTH_LABELS, ZONE_SHORT,
 };

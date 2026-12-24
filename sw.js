@@ -1,5 +1,5 @@
 /* TactIQ Studio service worker — app shell precache + cache-first runtime */
-const CACHE = "tactiq-studio-v23";  // v23 (Studio v6.5): edit points, pattern stats, deuce/ad
+const CACHE = "tactiq-studio-v24";  // v24 (Studio v6.6): follows the change of ends
 const SHELL = [
   "./",
   "./index.html",

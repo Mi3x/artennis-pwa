@@ -247,8 +247,10 @@
       'forcing_wing', 'forcing_shot', 'forcing_from', 'forcing_lane', 'forcing_landed', 'forcing_depth', 'video_time',
       'ai_shots', 'point_code',
       'winner_ab', 'server_ab', 'last_hitter_ab', 'ai_point', 'video_time_s',   // v6.3.4: for the TactIQ AI report
-      'side'];                                                                // v6.5: deuce | ad
+      'side',                                                                 // v6.5: deuce | ad
+      'a_side'];                                                              // v6.6: player A's end (near | far camera)
     const sidesCSV = M.pointSides(match);
+    const aEndsCSV = (match.source === 'video' && M.aSides) ? M.aSides(match) : [];   // v6.6 (video matches)
     const rows = match.points.map(p => {
       const strokes = (p.strokes || []).map(x => {
         const w = (x && x.wing) ? x.wing : (typeof x === 'string' ? x : '');
@@ -263,7 +265,7 @@
         p.forcing ? (p.forcing.land || '') : '', p.forcing ? (p.forcing.depth || '') : '', fmtTime(p.video_time),
         p.ai_shots != null ? p.ai_shots : '', M.pointCodeText(p, match),
         p.winner || '', p.server || '', M.lastHitter(p) || '', p.ai_idx != null ? p.ai_idx + 1 : '',
-        p.video_time != null ? p.video_time.toFixed(2) : '', sidesCSV[p.n - 1] || ''];
+        p.video_time != null ? p.video_time.toFixed(2) : '', sidesCSV[p.n - 1] || '', aEndsCSV[p.n - 1] || ''];
     });
     const esc = v => {
       const t = String(v == null ? '' : v);

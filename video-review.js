@@ -138,7 +138,7 @@
                 <button class="cvr-btn cvr-pill" id="cvr-aiprev" title="previous point">◀</button>
                 <span class="cvr-aiinfo" id="cvr-aiinfo">—</span>
                 <button class="cvr-btn cvr-pill lime" id="cvr-ainext" title="next point">▶</button>
-                <label style="font-size:11px;color:#8fa9c4">Your player (A) is
+                <label style="font-size:11px;color:#8fa9c4" title="Studio follows the change of ends from the score">At the 1st point, your player (A) is
                   <select class="cvr-sel" id="cvr-aiside"><option value="near">near camera</option><option value="far">far side</option></select>
                 </label>
               </div>
@@ -532,7 +532,13 @@
     let ai = null, aiIdx = 0;
     const HOW = { winner: 'Winner', forced: 'Forced error', unforced: 'Error (net or out)',
                   ace: 'Ace / service winner', double_fault: 'Double fault' };
-    const sideToAB = side => side ? (side === $('cvr-aiside').value ? 'A' : 'B') : null;
+    // v6.6: A's end for the point being tagged now — the 1st-point end, flipped at every change of ends
+    const aSideNow = () => {
+      const m = tagger && tagger.getMatch ? tagger.getMatch() : null, M = window.CourtVisionMatch;
+      if (!m || !M || !M.aSides) return $('cvr-aiside').value;
+      return M.aSides(m, $('cvr-aiside').value)[m.points.length];
+    };
+    const sideToAB = side => side ? (side === aSideNow() ? 'A' : 'B') : null;
     const mmss = t => String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(Math.floor(t % 60)).padStart(2, '0');
 
     function hintFor(p) {
@@ -550,7 +556,14 @@
         end: p.end_s != null ? p.end_s : null,
       };
     }
+    function syncAStart() {                     // v6.6: the match remembers A's end at the 1st point
+      const m = tagger && tagger.getMatch ? tagger.getMatch() : null;
+      if (!m) return;
+      if (m.aStart && $('cvr-aiside').value !== m.aStart) $('cvr-aiside').value = m.aStart;
+      else if (!m.aStart && window.CourtVisionMatch) { m.aStart = $('cvr-aiside').value; window.CourtVisionMatch.saveMatch(m); }
+    }
     function sendHint() {
+      syncAStart();
       if (tagger && tagger.setHint) tagger.setHint(ai ? hintFor(ai.points[aiIdx]) : null);
     }
     // v6.2: show what you tagged for this AI point, and whether the AI agreed
@@ -574,6 +587,7 @@
         (a == null ? '' : a ? ' <b style="color:#d9f64b">✓ matches AI</b>' : ' <b style="color:#D2693C">✗ AI differs</b>') + tally;
     }
     function gotoPoint(i) {
+      syncAStart();
       if (!ai || !ai.points.length) return;
       aiIdx = Math.max(0, Math.min(ai.points.length - 1, i));
       const p = ai.points[aiIdx];
@@ -608,7 +622,11 @@
     };
     $('cvr-aiprev').onclick = () => gotoPoint(aiIdx - 1);
     $('cvr-ainext').onclick = () => gotoPoint(aiIdx + 1);
-    $('cvr-aiside').onchange = () => gotoPoint(aiIdx);
+    $('cvr-aiside').onchange = () => {
+      const m = tagger && tagger.getMatch ? tagger.getMatch() : null;
+      if (m && window.CourtVisionMatch) { m.aStart = $('cvr-aiside').value; window.CourtVisionMatch.saveMatch(m); }   // v6.6
+      gotoPoint(aiIdx);
+    };
 
     $('cvr-share').onclick = async () => {
       const blob = await toBlob(buildImage());
