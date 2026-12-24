@@ -403,7 +403,10 @@
       document.body.classList.toggle('cvr-wide', tagging);
       if (video.src) setTimeout(sizeCanvas, 60);
       $('cvr-rail').style.display = tagging ? 'none' : 'flex';
+      $('cvr-undo').style.display = tagging ? 'none' : '';    // v6.6.1: drawing undo / clear only in Annotate
+      $('cvr-clear').style.display = tagging ? 'none' : '';
       canvas.style.pointerEvents = tagging ? 'none' : 'auto';
+      canvas.style.visibility = tagging ? 'hidden' : 'visible';   // v6.6.1: drawings hidden while tagging, back in Annotate
       if (tagging && !tagger && window.CourtVisionTagger) {
         tagger = window.CourtVisionTagger.create({
           mount: $('cvr-tagpane'),

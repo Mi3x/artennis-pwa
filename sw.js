@@ -1,5 +1,5 @@
 /* TactIQ Studio service worker — app shell precache + cache-first runtime */
-const CACHE = "tactiq-studio-v24";  // v24 (Studio v6.6): follows the change of ends
+const CACHE = "tactiq-studio-v25";  // v25 (Studio v6.6.1): drawing undo/clear only in Annotate
 const SHELL = [
   "./",
   "./index.html",
