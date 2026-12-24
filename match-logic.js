@@ -253,6 +253,17 @@ function pointSides(match) {
   return out;
 }
 
+// v6.5: after an edit changes who won a point, later games may be served by the other player.
+// Replays the score and rewrites p.server + p.n for every point from `from` on.
+function reflowPoints(match, from = 0) {
+  const pts = match.points;
+  for (let i = from; i < pts.length; i++) {
+    pts[i].n = i + 1;
+    pts[i].server = getScore({ points: pts.slice(0, i), firstServer: match.firstServer }).server;
+  }
+  match.server = getScore(match).server;
+}
+
 // ---- stats -----------------------------------------------------------
 function getStats(match) {
   const pts = match.points;
@@ -442,7 +453,7 @@ function listMatches() {
 
 const CourtVisionMatch = {
   newMatch, recordServe, recordStroke, undoStroke, suggestWing, lastStroke,
-  derivePointEnd, savePoint, undoLastPoint, toggleServer, getStats, getScore, lastHitter, pointSides,
+  derivePointEnd, savePoint, undoLastPoint, toggleServer, getStats, getScore, lastHitter, pointSides, reflowPoints, normStroke,
   saveMatch, loadMatch, listMatches, deleteMatch, pointCode, pointCodeText, clipWindow,
   WIN_CAUSES, LOSS_CAUSE_MAP, ZONES, WINGS, SHOT_TYPES, WING_SHOTS, SHOT_LABELS, LANDS, MISSES, DEPTHS, DEPTH_LABELS, ZONE_SHORT,
 };

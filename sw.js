@@ -1,5 +1,5 @@
 /* TactIQ Studio service worker — app shell precache + cache-first runtime */
-const CACHE = "tactiq-studio-v22";  // v22 (Studio v6.4): AI pre-selects hit-from zone + lane on the court map
+const CACHE = "tactiq-studio-v23";  // v23 (Studio v6.5): edit points, pattern stats, deuce/ad
 const SHELL = [
   "./",
   "./index.html",

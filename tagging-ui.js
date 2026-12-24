@@ -1,5 +1,7 @@
 /* ============================================================
-   TactIQ Studio (formerly CourtVision) — tagging-ui.js  (v4.4 · v6.3)
+   TactIQ Studio (formerly CourtVision) — tagging-ui.js  (v4.4 · v6.5)
+   v6.5: ✏️ edit any saved point (insert / remove rally shots, fix serve, ending, court map),
+         pattern search with " → " + stats + coach note (⚠ under 8 points), Deuce / Ad on every point.
    v6.3: log search + ▶ clip per point + ▶ Play all playlist (needs opts.playClips from video review).
    v6.2: point code box on card 1 + card 2 (one line per point, coloured by hitter),
          card 2 court map (hit from 5 × 4, landed 3 × 4 — still two taps),
@@ -188,6 +190,31 @@
   .cvt-play{width:28px;height:28px;flex:none;border-radius:50%;background:#d9f64b;color:#0b1e33;border:0;cursor:pointer;font-size:11px}
   .cvt-ai{font-size:10px;margin-left:6px}
   .cvt-lrow.now{outline:2px solid #D2693C;background:#22344f}
+  /* v6.5 edit + pattern stats + deuce/ad */
+  .cvt-side{font-size:10px;padding:1px 6px;border-radius:5px;background:#24476d;color:#fff;margin-left:5px}
+  .cvt-pen{width:28px;height:28px;flex:none;border-radius:50%;border:1.5px solid #d9f64b;background:none;color:#d9f64b;cursor:pointer;font-size:12px;margin-bottom:4px}
+  .cvt-echips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+  .cvt-ech{display:flex;align-items:center;gap:6px;background:#1a3550;border:1px solid #2a4a6b;border-radius:8px;padding:5px 8px;font:700 12.5px ui-monospace,Menlo,Consolas,monospace;color:#d9f64b}
+  .cvt-ech i{font-style:normal;color:#8fa9c4;font:400 10px Inter,system-ui,sans-serif}
+  .cvt-ech button{background:none;border:0;color:#ffb08a;cursor:pointer;font-size:12px;padding:0 2px}
+  .cvt-eplus{width:24px;height:24px;border-radius:50%;border:1.5px dashed #d9f64b;background:none;color:#d9f64b;cursor:pointer;font-weight:700;padding:0}
+  .cvt-eplus.sel{background:#d9f64b;color:#0b1e33;border-style:solid}
+  .cvt-epick{background:#0f2338;border:1px solid #2a4a6b;border-radius:12px;padding:10px;margin-top:9px}
+  .cvt-eopts{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:6px}
+  .cvt-eopts button{background:#1a3550;border:1px solid #2a4a6b;border-radius:9px;padding:9px 4px;color:#f0f7ec;font-size:12.5px;cursor:pointer;font-family:inherit}
+  .cvt-eopts button.e{color:#ffb08a;border-color:#7a3b22}
+  .cvt-eopts button.sel{background:#d9f64b;color:#0b1e33;font-weight:700;border-color:#d9f64b}
+  .cvt-eopts button.e.sel{background:#D2693C;color:#fff;border-color:#D2693C}
+  .cvt-pstat{display:flex;gap:8px;margin:2px 0 10px}
+  .cvt-pstat div{flex:1;background:#1a3550;border-radius:10px;padding:9px}
+  .cvt-pstat b{display:block;font-size:22px}.cvt-pstat span{font-size:11px;color:#8fa9c4}
+  .cvt-pbar{display:flex;align-items:center;gap:8px;margin:5px 0;font-size:12px}
+  .cvt-pbar .k{width:120px;font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .cvt-pbar .tr{flex:1;height:11px;background:#1a3550;border-radius:6px;overflow:hidden}
+  .cvt-pbar .tr i{display:block;height:100%;border-radius:6px}
+  .cvt-pbar .v{width:100px;text-align:right;color:#8fa9c4;font-size:11px}
+  .cvt-cnote{background:#0f2338;border:1.5px solid #4aa3ff;border-radius:10px;padding:8px 10px;font-size:12px;line-height:1.5;margin:8px 0 10px}
+  .cvt-cnote .l{font-size:9.5px;letter-spacing:1px;color:#8fa9c4;font-weight:700}
   .cvt-lrow.now .cvt-play{background:#D2693C;color:#fff}
   .cvt-ai.ok{color:#d9f64b}.cvt-ai.no{color:#D2693C}
   `;
@@ -219,7 +246,9 @@
       'final_wing', 'final_shot', 'zone', 'hit_lane', 'last_hitter', 'error_went', 'landed', 'land_depth',
       'forcing_wing', 'forcing_shot', 'forcing_from', 'forcing_lane', 'forcing_landed', 'forcing_depth', 'video_time',
       'ai_shots', 'point_code',
-      'winner_ab', 'server_ab', 'last_hitter_ab', 'ai_point', 'video_time_s'];   // v6.3.4: for the TactIQ AI report
+      'winner_ab', 'server_ab', 'last_hitter_ab', 'ai_point', 'video_time_s',   // v6.3.4: for the TactIQ AI report
+      'side'];                                                                // v6.5: deuce | ad
+    const sidesCSV = M.pointSides(match);
     const rows = match.points.map(p => {
       const strokes = (p.strokes || []).map(x => {
         const w = (x && x.wing) ? x.wing : (typeof x === 'string' ? x : '');
@@ -234,7 +263,7 @@
         p.forcing ? (p.forcing.land || '') : '', p.forcing ? (p.forcing.depth || '') : '', fmtTime(p.video_time),
         p.ai_shots != null ? p.ai_shots : '', M.pointCodeText(p, match),
         p.winner || '', p.server || '', M.lastHitter(p) || '', p.ai_idx != null ? p.ai_idx + 1 : '',
-        p.video_time != null ? p.video_time.toFixed(2) : ''];
+        p.video_time != null ? p.video_time.toFixed(2) : '', sidesCSV[p.n - 1] || ''];
     });
     const esc = v => {
       const t = String(v == null ? '' : v);
@@ -539,6 +568,20 @@
         <button class="cvt-x" data-r="skipshot" style="display:block;margin:8px auto 0">skip</button>
       </div>
 
+      <div class="cvt-sec" data-s="edit">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+          <p class="cvt-label" data-r="edhead" style="margin:0"></p>
+          <button class="cvt-x" data-r="edclose">✕ close</button>
+        </div>
+        <div class="cvt-code"><div class="l">Point code · updates as you edit</div><div class="t" data-r="code3"></div></div>
+        <div data-r="edbody"></div>
+        <div class="cvt-two" data-r="edtwo"><div data-r="edF"></div><div data-r="edL"></div></div>
+        <p class="cvt-err" data-r="ederr"></p>
+        <div style="display:flex;gap:8px"><button class="cvt-btn" data-r="edcancel" style="flex:1">Cancel</button>
+          <button class="cvt-save" data-r="edsave" style="flex:2;margin:0">Save changes ✓</button></div>
+        <p class="cvt-label" style="text-align:center;margin-top:8px">The score and stats of every later point update by themselves</p>
+      </div>
+
       <div class="cvt-sec" data-s="log">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
           <p class="cvt-label" data-r="loghead" style="margin:0">Match log</p>
@@ -555,7 +598,7 @@
     const $ = r => panel.querySelector('[data-r="' + r + '"]');
     const $s = s => panel.querySelector('[data-s="' + s + '"]');
     const names = () => match.players;
-    const SCREENS = ['setup', 'live', 'point', 'shot', 'log', 'stats'];
+    const SCREENS = ['setup', 'live', 'point', 'shot', 'edit', 'log', 'stats'];
     const show = id => SCREENS.forEach(s => {
       const n = $s(s);
       if (s === 'live') n.style.display = (s === id) ? 'block' : 'none';
@@ -582,6 +625,7 @@
       }
       return p;
     }
+    let codeHook = () => paintCode();     // v6.5: the edit screen swaps this for its own painter
     function paintCode() {
       if (!match) return;
       const toks = M.pointCode(livePoint(), match);
@@ -669,7 +713,7 @@
             st[field] = (st[field] === k) ? null : k;
             [...r.children].forEach(x => x.classList.toggle('sel', x === b && st[field] === k));
             if (field === 'wing') paintGrid();
-            $('shoterr').textContent = ''; paintCode();
+            $('shoterr').textContent = ''; codeHook();
           };
           r.appendChild(b);
         });
@@ -681,7 +725,7 @@
         const b = el('button', 'cvt-cell', M.SHOT_LABELS[sh]); b.dataset.shot = sh;
         b.onclick = () => {
           if (!st.wing) { $('shoterr').textContent = 'Pick FH or BH first'; return; }
-          st.shot = (st.shot === sh) ? null : sh; paintGrid(); $('shoterr').textContent = ''; paintCode();
+          st.shot = (st.shot === sh) ? null : sh; paintGrid(); $('shoterr').textContent = ''; codeHook();
         };
         grid.appendChild(b);
       });
@@ -710,7 +754,7 @@
     }
     function renderCourt(box, st, o) {
       box.innerHTML = '';
-      const redo = () => { renderCourt(box, st, o); $('shoterr').textContent = ''; paintCode(); };
+      const redo = () => { renderCourt(box, st, o); $('shoterr').textContent = ''; codeHook(); };
       const mkCell = (on, label, fn) => { const b = el('button', 'cvt-cc' + (on ? ' sel' : ''), on ? label : ''); b.onclick = fn; return b; };
       const row = (lab, part, cells, cls) => {
         const r = el('div', 'cvt-crow' + (cls ? ' ' + cls : ''));
@@ -898,6 +942,151 @@
     $('viewlog').onclick = () => { if (!match) return; renderLog(); show('log'); };
     $('backlog').onclick = () => { updateLive(); show('live'); };
 
+    // ---- v6.5 edit a saved point ----
+    let edIdx = null, ed = null, edLs = {}, edFs = {}, edPick = null, edPickW = null;
+    const oth = x => x === 'A' ? 'B' : 'A';
+    function openEdit(i) {
+      const p = match.points[i];
+      edIdx = i;
+      ed = JSON.parse(JSON.stringify(p));
+      ed.strokes = (p.strokes || []).map(M.normStroke || (x => x));
+      ed._kind = (p.serve === 'double_fault' || p.end_detail === 'double_fault') ? 'df' : (p.win_cause === 'serve' ? 'ace' : null);
+      ed._who = ed._kind ? null : (p.end_detail ? M.lastHitter(p) : null);
+      ed._how = ed._kind ? null : ({ winner: 'winner', forced_error: 'forced', unforced_error: 'unforced' }[p.end_detail] || null);
+      edLs = { wing: p.wing, shot: p.shot_type, zone: p.zone, lane: p.zone_lane, land: p.end_land, depth: p.land_depth, miss: p.end_miss };
+      const f = p.forcing || {};
+      edFs = { wing: f.wing, shot: f.shot_type, zone: f.zone, lane: f.lane, land: f.land, depth: f.depth };
+      edPick = null; edPickW = null;
+      codeHook = paintEdit;
+      $('ederr').textContent = '';
+      renderEdit(); show('edit');
+    }
+    function edRecord() {
+      const r = JSON.parse(JSON.stringify(ed));
+      const L = edLs, F = edFs;
+      r.strokes = ed.strokes.slice(); r.shots_in_rally = r.strokes.length || null;
+      const clear = () => Object.assign(r, { wing: null, shot_type: null, zone: null, zone_lane: null, end_land: null, land_depth: null, end_miss: null, forcing: null });
+      if (ed._kind === 'df') {
+        Object.assign(r, { serve: 'double_fault', serve_placement: null, winner: oth(r.server), win_cause: 'opp_double_fault', end_detail: 'double_fault' });
+        clear(); r.strokes = []; r.shots_in_rally = null;
+      } else if (ed._kind === 'ace') {
+        Object.assign(r, { winner: r.server, win_cause: 'serve', end_detail: 'winner' });
+        if (r.serve !== 'first_in' && r.serve !== 'second_in') r.serve = 'first_in';
+        clear(); r.strokes = []; r.shots_in_rally = null;
+      } else if (ed._who && ed._how) {
+        const d = M.derivePointEnd(match, ed._who, ed._how);
+        Object.assign(r, { winner: d.winner, win_cause: d.winCause, end_detail: d.endDetail,
+          wing: L.wing || null, shot_type: L.shot || null, zone: L.zone || null, zone_lane: L.lane || null,
+          end_land: ed._how === 'winner' ? (L.land || null) : null, land_depth: ed._how === 'winner' ? (L.depth || null) : null,
+          end_miss: ed._how === 'winner' ? null : (L.miss || null),
+          forcing: ed._how === 'forced' && (F.wing || F.shot || F.zone || F.land)
+            ? { wing: F.wing || null, shot_type: F.shot || null, zone: F.zone || null, lane: F.lane || null, land: F.land || null, depth: F.depth || null } : null });
+        if (r.serve !== 'first_in' && r.serve !== 'second_in') r.serve = 'first_in';
+      }
+      r.loss_cause = M.LOSS_CAUSE_MAP[r.win_cause] || r.loss_cause;
+      delete r._kind; delete r._who; delete r._how;
+      return r;
+    }
+    function paintEdit() {
+      if (ed) $('code3').innerHTML = codeHTML(M.pointCode(edRecord(), match)) || '—';
+    }
+    function renderEdit() {
+      const P = names(), i = edIdx;
+      const sc = M.getScore({ points: match.points.slice(0, i), firstServer: match.firstServer }).gameScore;
+      const side = M.pointSides(match)[i] === 'ad' ? 'Ad' : 'Deuce';
+      $('edhead').textContent = `Edit point ${ed.n} · ${P[ed.server]} serving · ${sc} · ${side}`;
+      const body = $('edbody'); body.innerHTML = '';
+      const opts = (items, cur, fn) => {
+        const g = el('div', 'cvt-eopts');
+        items.forEach(([k, label, err]) => {
+          const b = el('button', (err ? 'e' : '') + (cur === k ? ' sel' : ''), label);
+          b.onclick = () => { fn(k); renderEdit(); };
+          g.appendChild(b);
+        });
+        body.appendChild(g);
+      };
+      // serve
+      body.appendChild(el('p', 'cvt-sub', 'Serve · ' + escH(P[ed.server])));
+      const sv = ed._kind === 'df' ? 'double_fault' : ed.serve;
+      opts([['first_in', '1st in'], ['second_in', '2nd in'], ['double_fault', 'Double fault', 1]], sv, k => {
+        if (k === 'double_fault') { ed._kind = ed._kind === 'df' ? null : 'df'; if (!ed._kind) ed.serve = 'first_in'; }
+        else { ed.serve = k; if (ed._kind === 'df') ed._kind = null; }
+      });
+      if (ed._kind !== 'df') {
+        opts([['t', 'T'], ['body', 'Body'], ['angle', 'Wide']], ed.serve_placement, k => { ed.serve_placement = ed.serve_placement === k ? null : k; });
+        opts([['ace', '⚡ Ace (no return)']], ed._kind, () => { ed._kind = ed._kind === 'ace' ? null : 'ace'; });
+      }
+      const live = !ed._kind;
+      // rally shots (your player, A)
+      if (live) {
+        body.appendChild(el('p', 'cvt-sub', escH(P.A) + "'s rally shots <span class=\"cvt-opt\">tap ✕ to remove · ＋ to add one in that place</span>"));
+        const ch = el('div', 'cvt-echips');
+        const plus = k => {
+          const b = el('button', 'cvt-eplus' + (edPick === k ? ' sel' : ''), '＋');
+          b.onclick = () => { edPick = edPick === k ? null : k; renderEdit(); };
+          ch.appendChild(b);
+        };
+        ed.strokes.forEach((st, k) => {
+          plus(k);
+          const c = el('span', 'cvt-ech', `<i>${k + 1}</i>${escH((st.wing === 'fh' ? 'f' : 'b') + (st.shot ? (M.SHOT_LABELS[st.shot] || st.shot) : (st.wing === 'fh' ? 'FH' : 'BH')))}`);
+          const x = el('button', '', '✕'); x.title = 'remove';
+          x.onclick = () => { ed.strokes.splice(k, 1); edPick = null; renderEdit(); };
+          c.appendChild(x); ch.appendChild(c);
+        });
+        plus(ed.strokes.length);
+        body.appendChild(ch);
+        if (ed._who === 'A' && edLs.wing && ed.strokes.length)
+          body.appendChild(el('p', 'cvt-label', 'The last one is ' + escH(P.A) + "'s final shot — it is set below (last shot), so the code shows it once"));
+        if (edPick != null) {
+          const pk = el('div', 'cvt-epick');
+          pk.appendChild(el('p', 'cvt-label', 'Add a shot here (position ' + (edPick + 1) + ')'));
+          const wg = el('div', 'cvt-eopts'); wg.style.gridTemplateColumns = '1fr 1fr';
+          [['fh', 'FH · forehand'], ['bh', 'BH · backhand']].forEach(([w, l]) => {
+            const b = el('button', edPickW === w ? 'sel' : '', l); b.onclick = () => { edPickW = w; renderEdit(); }; wg.appendChild(b);
+          });
+          pk.appendChild(wg);
+          if (edPickW) {
+            const sg = el('div', 'cvt-eopts'); sg.style.gridTemplateColumns = 'repeat(5,1fr)';
+            (M.WING_SHOTS ? M.WING_SHOTS[edPickW] : M.SHOT_TYPES).forEach(sh => {
+              const b = el('button', '', M.SHOT_LABELS[sh] || sh); b.style.fontSize = '11.5px';
+              b.onclick = () => { ed.strokes.splice(edPick, 0, { wing: edPickW, shot: sh }); edPick = null; renderEdit(); };
+              sg.appendChild(b);
+            });
+            pk.appendChild(sg);
+          }
+          body.appendChild(pk);
+        }
+        // how it ended
+        body.appendChild(el('p', 'cvt-sub', 'How it ended'));
+        ['A', 'B'].forEach(w => opts([[w + 'winner', P[w] + ' winner'], [w + 'forced', P[w] + ' forced', 1], [w + 'unforced', P[w] + ' unforced', 1]],
+          ed._who ? ed._who + ed._how : null, k => { ed._who = k[0]; ed._how = k.slice(1); }));
+      }
+      // last shot (+ forcing shot) with the same court map as card 2
+      const two = $('edtwo'), fF = $('edF'), fL = $('edL');
+      if (live && ed._who && ed._how) {
+        two.style.display = '';
+        const forced = ed._how === 'forced', isErr = ed._how !== 'winner';
+        two.classList.toggle('dual', forced);
+        fF.style.display = forced ? '' : 'none';
+        if (forced) buildCol(fF, edFs, { title: '1 · ' + P[oth(ed._who)] + "'s forcing shot", required: false, land: true });
+        buildCol(fL, edLs, { title: (forced ? '2 · ' : '') + P[ed._who] + "'s last shot" + (isErr ? ' (error)' : ' (winner)'),
+          required: false, miss: isErr, land: !isErr });
+      } else { two.style.display = 'none'; fF.innerHTML = ''; fL.innerHTML = ''; }
+      paintEdit();
+    }
+    function closeEdit() { ed = null; edIdx = null; codeHook = () => paintCode(); renderLog(); show('log'); }
+    $('edclose').onclick = closeEdit;
+    $('edcancel').onclick = closeEdit;
+    $('edsave').onclick = () => {
+      if (!ed) return;
+      if (!ed._kind && !(ed._who && ed._how)) { $('ederr').textContent = 'Pick how the point ended'; return; }
+      const before = match.points[edIdx], r = edRecord();
+      match.points[edIdx] = r;
+      if (r.winner !== before.winner) M.reflowPoints(match, edIdx + 1);   // later serves may change
+      M.saveMatch(match);
+      closeEdit();
+    };
+
     // ---- v6.2 match log ----
     let logFilter = 'all';
     const tagHow = p => p.end_detail === 'double_fault' || p.serve === 'double_fault' ? 'double_fault'
@@ -923,7 +1112,7 @@
         ['win', 'Winners #', isWin], ['err', 'Errors ? !', isErr], ['long', '9+ shots', p => p.ai_shots != null && p.ai_shots >= 9]];
       // v6.3 search the code
       const sIn = el('input', 'cvt-input');
-      sIn.placeholder = 'Search the code · e.g. fCross, @Net, →A, 2nd, ' + P.A + ' ?';
+      sIn.placeholder = 'Search · e.g. fCross, Ad 2nd, ' + P.B + ' 1st·Wide → ?';
       sIn.value = logQuery; sIn.style.cssText = 'margin:0 0 10px;border-color:#4aa3ff;font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:700';
       sIn.oninput = () => { logQuery = sIn.value; renderList(); };
       box.appendChild(sIn);
@@ -936,13 +1125,91 @@
       box.appendChild(chips);
       const pa = el('button', 'cvt-save'); pa.style.cssText = 'display:flex;width:100%;margin:0 0 10px;justify-content:space-between;align-items:center';
       if (opts.playClips) box.appendChild(pa);
+      const stat = el('div'); box.appendChild(stat);                 // v6.5 pattern stats
       const list = el('div'); box.appendChild(list);
       const foot = el('div'); box.appendChild(foot);
-      const codeTxt = p => M.pointCodeText(p, match).toLowerCase();
+      const sides = M.pointSides(match).map(x => x === 'ad' ? 'Ad' : 'Deuce');      // v6.5
+      const codeTxt = (p, i) => (M.pointCodeText(p, match) + ' ' + sides[i] + ' ' + P[p.server] + ' serving').toLowerCase();
+      // v6.5 tokens for "→" searches: the serve carries the server's name + side, rally taps carry A's name
+      const toksOf = (p, i) => M.pointCode(p, match).map((x, k) => {
+        let t = x.t;
+        if (x.kind === 'serve' || x.kind === 'fault' || (k === 0 && x.t.startsWith('Ace'))) t = P[p.server] + ' ' + t + ' ' + sides[i];
+        else if (x.kind === 'rally') t = P.A + ' ' + t;
+        else if (x.kind === 'force') t = P[p.winner] + ' ' + t;
+        return { t: t.toLowerCase(), raw: x.t, who: x.who, kind: x.kind };
+      });
+      // "then" = a → with a space before it (or ->). A → stuck to a letter (→A) is a landing, as in the code.
+      const SEP = /\s+→\s*|\s*->\s*/;
+      let parts = null, wildNext = false;
+      const readQuery = () => {          // re-read on every keystroke
+        const q = logQuery.trim(), sp = q.split(SEP);
+        parts = sp.length > 1 ? sp.map(x => x.trim().toLowerCase().split(/\s+/).filter(t => t && t !== '?')) : null;
+        wildNext = !!parts && !parts[parts.length - 1].length;
+      };
+      function seqMatch(p, i) {           // → { next } when the pattern is found in this point
+        const T = toksOf(p, i), pre = wildNext ? parts.slice(0, -1) : parts;
+        for (let s0 = 0; s0 + pre.length <= T.length; s0++) {
+          if (pre.every((terms, j) => terms.every(t => T[s0 + j].t.includes(t))))
+            return { next: wildNext ? (T[s0 + pre.length] || null) : null };
+        }
+        return null;
+      }
+      const hits = new Map();
       function shown() {
+        readQuery();
         const fn = (FIL.find(x => x[0] === logFilter) || FIL[0])[2];
         const terms = logQuery.toLowerCase().split(/\s+/).filter(Boolean);
-        return pts.map((p, i) => ({ p, i })).filter(({ p }) => fn(p) && terms.every(t => codeTxt(p).includes(t)));
+        hits.clear();
+        return pts.map((p, i) => ({ p, i })).filter(({ p, i }) => {
+          if (!fn(p)) return false;
+          if (parts) { const h = seqMatch(p, i); if (h) hits.set(i, h); return !!h; }
+          return terms.every(t => codeTxt(p, i).includes(t));
+        });
+      }
+      const pctS = (a, b) => b ? Math.round(100 * a / b) + '%' : '–';
+      function renderStats(rows) {         // v6.5 pattern stats for whatever the search found
+        stat.innerHTML = '';
+        if (!logQuery.trim() || !rows.length) return;
+        const N = rows.length, wA = rows.filter(r => r.p.winner === 'A').length;
+        const box = el('div', 'cvt-pstat');
+        box.innerHTML = `<div><b>${N}</b><span>points found</span></div><div><b style="color:#d9f64b">${pctS(wA, N)}</b><span>won by ${escH(P.A)}</span></div>` +
+          `<div><b style="color:#4aa3ff">${pctS(N - wA, N)}</b><span>won by ${escH(P.B)}</span></div>`;
+        stat.appendChild(box);
+        const bar = (k, n, of, txt, color) => {
+          const d = el('div', 'cvt-pbar');
+          d.innerHTML = `<span class="k">${escH(k)}</span><span class="tr"><i style="width:${Math.round(100 * n / Math.max(1, of))}%;background:${color}"></i></span><span class="v">${txt}</span>`;
+          stat.appendChild(d);
+        };
+        let groups = [];
+        if (wildNext) {
+          const G = new Map();
+          rows.forEach(r => {
+            const nx = (hits.get(r.i) || {}).next, k = nx ? nx.raw : '(point over)';
+            const g = G.get(k) || { k, n: 0, w: 0, err: nx && (nx.kind === 'err' || nx.kind === 'fault') };
+            g.n += 1; g.w += r.p.winner === 'A'; G.set(k, g);
+          });
+          groups = [...G.values()].sort((a, b) => b.n - a.n);
+          stat.appendChild(el('p', 'cvt-sub', 'What came next · and how often ' + escH(P.A) + ' won'));
+          groups.slice(0, 6).forEach(g => bar(g.k, g.n, N, `${g.n} · ${escH(P.A)} won ${g.w}`,
+            g.err ? '#D2693C' : (g.w / g.n >= 0.5 ? '#d9f64b' : '#D2693C')));
+        }
+        const sd = ['Deuce', 'Ad'].map(sn => ({ sn, r: rows.filter(r => sides[r.i] === sn) }));
+        stat.appendChild(el('p', 'cvt-sub', 'Deuce or Ad side'));
+        sd.forEach(({ sn, r }) => bar(sn + ' · ' + r.length, r.length, N,
+          r.length ? `${escH(P.A)} won ${pctS(r.filter(x => x.p.winner === 'A').length, r.length)}` : '–', '#4aa3ff'));
+        let note;
+        if (N < 8) note = `⚠ few points (${N}) — not enough for a pattern yet. Keep tagging, or widen the search.`;
+        else {
+          note = `<b>${escH(logQuery.trim())}</b>: ${N} points, ${escH(P.A)} wins ${pctS(wA, N)}.`;
+          const ok = groups.filter(g => g.n >= 2).map(g => Object.assign(g, { r: g.w / g.n })).sort((a, b) => b.r - a.r);
+          if (ok.length >= 2 && ok[0].r - ok[ok.length - 1].r >= 0.25) {
+            const b = ok[0], w = ok[ok.length - 1];
+            note += ` Next shot <b style="color:#d9f64b">${escH(b.k)}</b> → ${escH(P.A)} wins ${b.w} of ${b.n}; ` +
+              `<b style="color:#ffb08a">${escH(w.k)}</b> → only ${w.w} of ${w.n}.`;
+          }
+        }
+        const nb = el('div', 'cvt-cnote'); nb.innerHTML = `<div class="l">COACH NOTE · written by Studio from the numbers</div>${note}`;
+        stat.appendChild(nb);
       }
       function clipItems(rows) {
         return rows.map(({ p, i }) => {
@@ -963,22 +1230,26 @@
         pa.disabled = !items.length; pa.style.opacity = items.length ? '1' : '.5';
         pa.onclick = () => { if (items.length) opts.playClips(items, label()); };
         if (!rows.length) list.appendChild(el('p', 'cvt-label', 'No points match.'));
+        renderStats(rows);
         rows.forEach(({ p, i }) => {
           const sc = M.getScore({ points: pts.slice(0, i), firstServer: match.firstServer }).gameScore;
           const ok = aiMatch(p), w = M.clipWindow(match, i);
           const r = el('div', 'cvt-lrow ' + (p.server === 'B' ? 'B' : 'A') + (playingN === p.n ? ' now' : ''));
           r.dataset.n = p.n;
           r.innerHTML = `<div class="no">${p.n}</div><div class="m">
-            <div class="h"><span><b>${escH(P[p.server])} serving</b> · ${sc}</span><span>won ${escH(P[p.winner])}${
+            <div class="h"><span><b>${escH(P[p.server])} serving</b> · ${sc}<span class="cvt-side">${sides[i]}</span></span><span>won ${escH(P[p.winner])}${
               ok == null ? '' : `<span class="cvt-ai ${ok ? 'ok' : 'no'}">${ok ? '✓ AI' : '✗ AI'}</span>`}</span></div>
             <div class="cvt-code"><div class="t">${codeHTML(M.pointCode(p, match))}</div></div></div>`;
+          const c = el('div', ''); c.style.cssText = 'text-align:center;display:flex;flex-direction:column;align-items:center';
+          const pen = el('button', 'cvt-pen', '✏️'); pen.title = 'edit this point';
+          pen.onclick = () => openEdit(i);
+          c.appendChild(pen);
+          r.appendChild(c);
           if (opts.playClips && w) {
-            const c = el('div', ''); c.style.cssText = 'text-align:center';
             const b = el('button', 'cvt-play', '▶'); b.title = 'play this point';
             b.onclick = () => opts.playClips(clipItems([{ p, i }]), 'Point ' + p.n);
             c.appendChild(b);
             c.appendChild(el('div', '', `<span style="font-size:10px;color:#8fa9c4">${fmtDur(w.end - w.start)}</span>`));
-            r.appendChild(c);
           }
           list.appendChild(r);
         });
@@ -1232,6 +1503,37 @@
       box.appendChild(svg);
       note(`${lt} shots · winners + shots that forced an error`);
     } else note('No landing zones tagged yet for ' + P[W] + '.');
+
+    // v6.5: serve by side — deuce / ad × wide / body / T, points won when serving there
+    {
+      const sides = M.pointSides(match);
+      const PL = [['angle', 'Wide'], ['body', 'Body'], ['t', 'T']];
+      const G = {}; let tot = 0;
+      pts.forEach((p, i) => {
+        if (p.server !== W || !p.serve_placement || !(p.serve === 'first_in' || p.serve === 'second_in')) return;
+        const k = sides[i] + '|' + p.serve_placement;
+        G[k] = G[k] || { n: 0, w: 0 }; G[k].n += 1; G[k].w += p.winner === W; tot += 1;
+      });
+      sec('Serve by side · ' + P[W] + ' · points won when serving there');
+      if (tot) {
+        const cell = g => {
+          if (!g) return '<td style="color:#5d7590">–</td>';
+          const r = g.w / g.n, op = (0.12 + 0.5 * r).toFixed(2);
+          return `<td><div style="border-radius:6px;padding:5px 0;font-weight:700;background:rgba(217,246,75,${op});color:${r > .6 ? '#0b1e33' : '#f0f7ec'}">${g.n} · ${Math.round(100 * r)}%</div></td>`;
+        };
+        const sum = sd => { const a = PL.map(([k]) => G[sd + '|' + k]).filter(Boolean); const n = a.reduce((x, g) => x + g.n, 0), w = a.reduce((x, g) => x + g.w, 0); return n ? `${n} · ${Math.round(100 * w / n)}%` : '–'; };
+        const t = el('div', '');
+        t.innerHTML = `<table style="width:100%;border-collapse:collapse;font-size:12.5px;text-align:center"><tr style="color:#8fa9c4;font-size:11px"><th></th>${PL.map(([, l]) => `<th style="padding:5px">${l}</th>`).join('')}<th>total</th></tr>` +
+          ['deuce', 'ad'].map(sd => `<tr style="border-top:1px solid #20405f"><td style="text-align:left;font-weight:700;padding:6px 4px">${sd === 'deuce' ? 'Deuce' : 'Ad'}</td>${PL.map(([k]) => cell(G[sd + '|' + k])).join('')}<td>${sum(sd)}</td></tr>`).join('') + '</table>';
+        box.appendChild(t);
+        const ok = Object.entries(G).filter(([, g]) => g.n >= 3).map(([k, g]) => ({ k, r: g.w / g.n, g })).sort((a, b) => b.r - a.r);
+        const nm = k => { const [sd, pl] = k.split('|'); return (PL.find(x => x[0] === pl) || [, pl])[1] + ' on the ' + sd + ' side'; };
+        if (tot < 8) note(`⚠ few serves (${tot}) with a direction tagged — not enough for a pattern yet`);
+        else if (ok.length >= 2 && ok[0].r - ok[ok.length - 1].r >= 0.25)
+          note(`Coach note: best serve ${nm(ok[0].k)} (wins ${Math.round(100 * ok[0].r)}%, ${ok[0].g.n} serves) · weakest ${nm(ok[ok.length - 1].k)} (${Math.round(100 * ok[ok.length - 1].r)}%)`);
+        else note('Side = points already played in the game (even → Deuce, odd → Ad) · works in tie-breaks');
+      } else note('Tag the serve direction (T / Body / Wide) to fill this table.');
+    }
 
     // v6.2: court maps with lanes — hit from (5 × 4) and landed (3 × 4)
     const hit = {}, lnd = {};
