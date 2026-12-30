@@ -764,8 +764,11 @@
         cells.forEach(c => r.appendChild(c));
         box.appendChild(r);
       };
+      const HIT_LANES = [...M.LANDS].reverse();    // v6.7: lanes belong to a half; A is on the RIGHT of the player in it
+      const laneRow = (ls) => { const r = el('div', 'cvt-clanes'); r.innerHTML = '<span></span>' + ls.map(l => `<span>${l}</span>`).join(''); box.appendChild(r); };
       if (o.land) {
         box.appendChild(el('div', 'cvt-ccap o', 'LANDED · other side'));
+        laneRow(M.LANDS);
         M.DEPTHS.forEach(d => row(M.DEPTH_LABELS[d], st.land && !st.depth && false, M.LANDS.map(l =>
           mkCell(st.land === l && st.depth === d, l + '·' + M.DEPTH_LABELS[d], () => {
             const same = st.land === l && st.depth === d;
@@ -773,18 +776,17 @@
           })), 'opp'));
       }
       box.appendChild(el('div', 'cvt-cnet', 'NET'));
-      M.ZONES.forEach((z, i) => row(ZONE_SHORT[z], st.zone === z && !st.lane, M.LANDS.map(l =>
+      M.ZONES.forEach((z, i) => row(ZONE_SHORT[z], st.zone === z && !st.lane, HIT_LANES.map(l =>
         mkCell(st.zone === z && st.lane === l, l + '·' + ZONE_SHORT[z], () => {
           const same = st.zone === z && st.lane === l;
           st.zone = same ? null : z; st.lane = same ? null : l; redo();
         })), (i >= 3 ? 'out' : '') + (i === 3 ? ' base' : '')));
-      const ln = el('div', 'cvt-clanes'); ln.innerHTML = '<span></span>' + M.LANDS.map(l => `<span>${l}</span>`).join('');
-      box.appendChild(ln);
+      laneRow(HIT_LANES);
       box.appendChild(el('div', 'cvt-ccap', "HIT FROM · hitter's side · thick line = baseline"));
       const sum = [];
       if (o.land && st.land) sum.push('landed <b>' + st.land + (st.depth ? ' · ' + M.DEPTH_LABELS[st.depth] : '') + '</b>');
       if (st.zone) sum.push('hit from <b>' + (st.lane ? st.lane + ' · ' : '') + ZONE_SHORT[st.zone] + '</b>');
-      box.appendChild(el('div', 'cvt-csum', sum.length ? sum.join(' &nbsp;·&nbsp; ') : 'left → right from the hitter\'s view'));
+      box.appendChild(el('div', 'cvt-csum', sum.length ? sum.join(' &nbsp;·&nbsp; ') : 'A is always on the RIGHT of the player in that half'));
     }
     function openShotCard() {
       const d = pending, other = d.ender === 'A' ? 'B' : 'A';
@@ -1550,6 +1552,7 @@
     sec('Court map · ' + P[W] + ' · lanes A–D');
     if (nH || nL) {
       const grid = (title, rows, labels, counts, n, top) => {
+        const LN = top ? M.LANDS : [...M.LANDS].reverse();   // v6.7: hit-from map seen from behind the hitter: D C B A
         const mx = Math.max(1, ...Object.values(counts));
         const cell = (k, out) => {
           const v = counts[k] || 0, op = v ? 0.15 + 0.75 * v / mx : 0;
@@ -1559,15 +1562,15 @@
           ${top ? '' : '<div style="border-top:3px solid #f0f7ec;margin:0 0 3px 46px;font-size:8px;text-align:right;color:#f0f7ec">NET</div>'}
           ${rows.map((r, i) => `<div style="display:grid;grid-template-columns:46px repeat(4,1fr)${!top && i === 3 ? ';border-top:2.5px solid #f0f7ec' : ''}">
             <span style="font-size:10px;color:#8fa9c4;display:flex;align-items:center;justify-content:flex-end;padding-right:5px">${labels[r]}</span>
-            ${M.LANDS.map(l => cell(r + '|' + l, !top && i >= 3)).join('')}</div>`).join('')}
+            ${LN.map(l => cell(r + '|' + l, !top && i >= 3)).join('')}</div>`).join('')}
           ${top ? '<div style="border-top:3px solid #f0f7ec;margin:3px 0 0 46px;font-size:8px;text-align:right;color:#f0f7ec">NET</div>' : ''}
-          <div style="display:grid;grid-template-columns:46px repeat(4,1fr);text-align:center;font-size:11px;font-weight:800;color:#d9f64b;margin-top:3px"><span></span>${M.LANDS.map(l => `<span>${l}</span>`).join('')}</div></div>`;
+          <div style="display:grid;grid-template-columns:46px repeat(4,1fr);text-align:center;font-size:11px;font-weight:800;color:#d9f64b;margin-top:3px"><span></span>${LN.map(l => `<span>${l}</span>`).join('')}</div></div>`;
       };
       const wrap = el('div', ''); wrap.style.cssText = 'display:flex;gap:16px;flex-wrap:wrap';
       wrap.innerHTML = grid('Point-winning shots landed', M.DEPTHS, M.DEPTH_LABELS, lnd, nL, true) +
                        grid('Last shots hit from', M.ZONES, ZONE_SHORT, hit, nH, false);
       box.appendChild(wrap);
-      note("left → right from the hitter's view · only points tagged with the v6.2 court map");
+      note("A is always on the RIGHT of the player in that half · hit-from letters follow this from Studio v6.7");
     } else note('Tag points with the new court map (card 2) to fill these maps.');
 
     // where errors went (both players)

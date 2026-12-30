@@ -1,5 +1,5 @@
 /* TactIQ Studio service worker — app shell precache + cache-first runtime */
-const CACHE = "tactiq-studio-v25";  // v25 (Studio v6.6.1): drawing undo/clear only in Annotate
+const CACHE = "tactiq-studio-v26";  // v26 (Studio v6.7): A–D lanes, A on the right of the player in that half
 const SHELL = [
   "./",
   "./index.html",
